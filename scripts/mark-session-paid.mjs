@@ -17,15 +17,15 @@ if (!sessionId) {
   process.exit(1);
 }
 
-const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
-const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+const url = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL)?.trim();
+const token = (process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN)?.trim();
 if (!url || !token) {
   console.error('UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN must be set.');
   process.exit(1);
 }
 
 const redis = new Redis({ url, token });
-const key = `session:${sessionId}`;
+const key = `diag:session:${sessionId}`;
 
 const raw = await redis.get(key);
 if (!raw) {

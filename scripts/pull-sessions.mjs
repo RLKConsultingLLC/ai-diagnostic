@@ -8,9 +8,9 @@ for (const line of readFileSync(new URL('../.env.local', import.meta.url), 'utf8
   const m = line.match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/);
   if (m) { let v = m[2].replace(/^"(.*)"$/, '$1'); if (v.endsWith('\\n')) v = v.slice(0, -2); env[m[1]] = v; }
 }
-const redis = new Redis({ url: env.UPSTASH_REDIS_REST_URL, token: env.UPSTASH_REDIS_REST_TOKEN });
+const redis = new Redis({ url: env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL, token: env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN });
 
-const INDEX = 'sessions:index';
+const INDEX = 'diag:sessions:index';
 const nowMs = Date.now();
 
 const et = (iso) => iso ? new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
@@ -24,7 +24,7 @@ console.log(`Showing newest ${ids.length}\n`);
 
 const rows = [];
 for (const id of ids) {
-  const raw = await redis.get(`session:${id}`);
+  const raw = await redis.get(`diag:session:${id}`);
   if (!raw) continue;
   const s = typeof raw === 'string' ? JSON.parse(raw) : raw;
   const p = s.companyProfile || {};

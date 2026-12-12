@@ -41,8 +41,8 @@ for (const line of readFileSync(new URL('.env.local', root), 'utf8').split('\n')
   if (v.endsWith('\\n')) v = v.slice(0, -2);
   env[m[1]] = v;
 }
-const redisUrl = env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL;
-const redisToken = env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN;
+const redisUrl = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL;
+const redisToken = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN;
 if (!redisUrl || !redisToken) {
   console.error('Missing UPSTASH_REDIS_REST_URL/TOKEN (or KV_REST_API_URL/TOKEN) in .env.local. Pull them with `npx vercel@latest env pull` (see vercel_cli_quirks memory).');
   process.exit(2);
@@ -86,12 +86,12 @@ const shortText = (id: string) => {
 
 async function main() {
 // --- load --------------------------------------------------------------------
-const INDEX = 'sessions:index';
+const INDEX = 'diag:sessions:index';
 const totalEver = await redis.zcount(INDEX, 0, now + DAY);
 const ids = (await redis.zrange(INDEX, since, now + DAY, { byScore: true })) as string[];
 const sessions: AssessmentSession[] = [];
 for (let i = 0; i < ids.length; i += 50) {
-  const keys = ids.slice(i, i + 50).map((id) => `session:${id}`);
+  const keys = ids.slice(i, i + 50).map((id) => `diag:session:${id}`);
   const raws = (await redis.mget(...keys)) as (string | AssessmentSession | null)[];
   for (const raw of raws) {
     if (!raw) continue;

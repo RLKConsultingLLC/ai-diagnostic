@@ -36,9 +36,10 @@ export interface KV {
 export type StoreMode = 'redis' | 'file';
 
 function redisCredentials(): { url: string; token: string } | null {
-  // Upstash's own names first. Vercel's Upstash integration injects KV_*.
-  const url = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL)?.trim();
-  const token = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN)?.trim();
+  // Vercel's Upstash integration injects KV_*, and that is the live store.
+  // The UPSTASH_* names are the fallback for a database connected by hand.
+  const url = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL)?.trim();
+  const token = (process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN)?.trim();
   return url && token ? { url, token } : null;
 }
 
@@ -142,6 +143,36 @@ class FileStore implements KV {
 }
 
 // ---------------------------------------------------------------------------
+// Key prefix
+// ---------------------------------------------------------------------------
+// The production database is shared with another app, so every key this app
+// touches is namespaced. Callers keep using plain keys ("session:abc"); the
+// wrapper adds and strips the prefix. Change it with DIAGNOSTIC_KEY_PREFIX.
+
+export function keyPrefix(): string {
+  return process.env.DIAGNOSTIC_KEY_PREFIX ?? 'diag:';
+}
+
+function withPrefix(kv: KV, prefix: string): KV {
+  if (!prefix) return kv;
+  const k = (key: string) => `${prefix}${key}`;
+  return {
+    get: (key) => kv.get(k(key)),
+    set: (key, value) => kv.set(k(key), value),
+    del: (key) => kv.del(k(key)),
+    zadd: (key, entry) => kv.zadd(k(key), entry),
+    zrem: (key, member) => kv.zrem(k(key), member),
+    zrange: (key, min, max, opts) => kv.zrange(k(key), min, max, opts),
+    zcount: (key, min, max) => kv.zcount(k(key), min, max),
+    scan: async (cursor, opts) => {
+      const [next, keys] = await kv.scan(cursor, { ...opts, match: k(opts?.match ?? '*') });
+      return [String(next), keys.map((key) => key.slice(prefix.length))];
+    },
+    ping: () => kv.ping(),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Singleton
 // ---------------------------------------------------------------------------
 
@@ -150,7 +181,7 @@ let _kv: KV | null = null;
 export function getRedis(): KV {
   if (_kv) return _kv;
   if (storeMode() === 'file') {
-    _kv = new FileStore();
+    _kv = withPrefix(new FileStore(), keyPrefix());
     return _kv;
   }
   const creds = redisCredentials();
@@ -159,7 +190,7 @@ export function getRedis(): KV {
       'UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN (or KV_REST_API_URL and KV_REST_API_TOKEN) must be set.'
     );
   }
-  _kv = new Redis(creds) as unknown as KV;
+  _kv = withPrefix(new Redis(creds) as unknown as KV, keyPrefix());
   return _kv;
 }
 
