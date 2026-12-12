@@ -41,10 +41,10 @@ import type { CompanyResearchProfile } from "@/types/research";
 // diagnostic of their own company.
 // ---------------------------------------------------------------------------
 const ILLUSTRATIVE_SESSION_IDS: ReadonlySet<string> = new Set([
-  // Dollar Tree (marketing site sample)
-  "3d2031fd-b704-42cb-9ced-533bc8450a5e",
-  // PayPal (marketing site sample)
-  "80591db3-8d47-4faf-a47f-5ce41c04c0c1",
+  // Dollar Tree (marketing site sample, rebuilt 2026-12-12 on the two-track engine)
+  "41018b28-c7b2-42b8-8034-c82dab140747",
+  // PayPal (marketing site sample, rebuilt 2026-12-12 on the two-track engine)
+  "9b06c8ed-b5da-4d17-97e3-88f790abe049",
 ]);
 
 // ---------------------------------------------------------------------------
