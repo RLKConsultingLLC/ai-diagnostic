@@ -7,6 +7,7 @@
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
+import { rateLimit } from '@/lib/security/rate-limit';
 import Anthropic from '@anthropic-ai/sdk';
 import { FAST_CALL, maxTokens } from '@/lib/ai/model';
 import { getResearchProfile, getResearchStatus } from '@/lib/research/engine';
@@ -52,6 +53,9 @@ interface InsightRequest {
 }
 
 export async function POST(request: NextRequest) {
+  const limited = await rateLimit(request, 'insight', 120, 3600);
+  if (limited) return limited;
+
   try {
     const body = (await request.json()) as InsightRequest;
     const {

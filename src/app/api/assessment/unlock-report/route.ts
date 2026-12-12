@@ -12,6 +12,7 @@
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
+import { rateLimit } from '@/lib/security/rate-limit';
 import { getSession, updateSession } from '@/lib/db/store';
 import { sendDiagnosticUnlockedNotification, sendReportEmail } from '@/lib/email/sender';
 import { formatIndustryName } from '@/lib/diagnostic/economic';
@@ -61,6 +62,9 @@ async function subscribeToMailerLite(email: string, companyName: string): Promis
 }
 
 export async function POST(request: NextRequest) {
+  const limited = await rateLimit(request, 'unlock', 20, 3600);
+  if (limited) return limited;
+
   try {
     const body = await request.json();
     const { sessionId, email: rawEmail } = body as { sessionId?: string; email?: string };

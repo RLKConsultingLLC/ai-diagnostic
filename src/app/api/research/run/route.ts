@@ -7,6 +7,7 @@
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
+import { rateLimit } from '@/lib/security/rate-limit';
 import { getSession } from '@/lib/db/store';
 import { runResearchSync } from '@/lib/research/engine';
 
@@ -14,6 +15,9 @@ import { runResearchSync } from '@/lib/research/engine';
 export const maxDuration = 300;
 
 export async function POST(request: NextRequest) {
+  const limited = await rateLimit(request, 'research', 10, 3600);
+  if (limited) return limited;
+
   try {
     const body = await request.json();
     const { sessionId } = body as { sessionId: string };

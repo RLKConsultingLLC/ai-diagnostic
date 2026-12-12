@@ -120,6 +120,52 @@ const RESEARCH_STATUS_MESSAGES = [
 
 type Step = "maturity" | "intake" | "questions" | "dimension_transition" | "review";
 
+// Progress is kept in this browser only, so a closed tab or a dropped
+// connection does not cost someone their answers. It is cleared on submit.
+const PROGRESS_KEY = "rlk-diagnostic-progress-v1";
+const PROGRESS_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+interface SavedProgress {
+  v: 1;
+  savedAt: number;
+  sessionId: string;
+  questions: DiagnosticQuestion[];
+  currentDimIndex: number;
+  currentQInDim: number;
+  completedDimensions: Dimension[];
+  responses: Record<string, { optionIndex: number; score: number; durationMs?: number }>;
+  companyName: string;
+  industry: Industry | "";
+  industryDisplayLabel: string;
+  aiMaturity: AIMaturity | "";
+  revenue: string;
+  employeeCount: string;
+}
+
+function readSavedProgress(): SavedProgress | null {
+  try {
+    const raw = window.localStorage.getItem(PROGRESS_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as SavedProgress;
+    const fresh = Date.now() - saved.savedAt < PROGRESS_MAX_AGE_MS;
+    if (saved.v !== 1 || !fresh || !saved.sessionId || !saved.questions?.length) {
+      window.localStorage.removeItem(PROGRESS_KEY);
+      return null;
+    }
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
+function clearSavedProgress(): void {
+  try {
+    window.localStorage.removeItem(PROGRESS_KEY);
+  } catch {
+    // Storage can be blocked in private windows. Nothing to clear then.
+  }
+}
+
 interface DimensionGroup {
   dimension: Dimension;
   questions: DiagnosticQuestion[];
@@ -191,6 +237,9 @@ export default function AssessmentPage() {
     Record<string, { optionIndex: number; score: number; durationMs?: number }>
   >({});
 
+  // -- Saved progress from an earlier visit on this device, if any
+  const [resumeOffer, setResumeOffer] = useState<SavedProgress | null>(null);
+
   // -- Track when each question was first displayed for timing
   const questionStartRef = useRef<number>(Date.now());
 
@@ -198,6 +247,72 @@ export default function AssessmentPage() {
   const [insightCache, setInsightCache] = useState<
     Record<string, string>
   >({});
+
+  // ---------- Saved progress ----------
+
+  // Offer to resume once, on first load.
+  useEffect(() => {
+    // localStorage exists only in the browser, so this has to run after mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setResumeOffer(readSavedProgress());
+  }, []);
+
+  // Save after every answer once the questions have started.
+  useEffect(() => {
+    if (!sessionId || questions.length === 0) return;
+    if (step !== "questions" && step !== "dimension_transition" && step !== "review") return;
+    const snapshot: SavedProgress = {
+      v: 1,
+      savedAt: Date.now(),
+      sessionId,
+      questions,
+      currentDimIndex,
+      currentQInDim,
+      completedDimensions,
+      responses,
+      companyName,
+      industry,
+      industryDisplayLabel,
+      aiMaturity,
+      revenue,
+      employeeCount,
+    };
+    try {
+      window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(snapshot));
+    } catch {
+      // Storage full or blocked. The diagnostic still works without it.
+    }
+  }, [
+    sessionId, questions, step, currentDimIndex, currentQInDim, completedDimensions,
+    responses, companyName, industry, industryDisplayLabel, aiMaturity, revenue, employeeCount,
+  ]);
+
+  const resumeSavedProgress = () => {
+    if (!resumeOffer) return;
+    const groups = groupQuestionsByDimension(resumeOffer.questions);
+    setSessionId(resumeOffer.sessionId);
+    setQuestions(resumeOffer.questions);
+    setDimensionGroups(groups);
+    setCompletedDimensions(resumeOffer.completedDimensions || []);
+    setResponses(resumeOffer.responses || {});
+    setCompanyName(resumeOffer.companyName || "");
+    setIndustry(resumeOffer.industry || "");
+    setIndustryDisplayLabel(resumeOffer.industryDisplayLabel || "");
+    setAiMaturity(resumeOffer.aiMaturity || "");
+    setRevenue(resumeOffer.revenue || "");
+    setEmployeeCount(resumeOffer.employeeCount || "");
+    const di = Math.min(resumeOffer.currentDimIndex || 0, Math.max(groups.length - 1, 0));
+    const qi = Math.min(resumeOffer.currentQInDim || 0, Math.max((groups[di]?.questions.length ?? 1) - 1, 0));
+    setCurrentDimIndex(di);
+    setCurrentQInDim(qi);
+    setResumeOffer(null);
+    setStep("questions");
+  };
+
+  const discardSavedProgress = () => {
+    clearSavedProgress();
+    setResumeOffer(null);
+  };
 
   // ---------- Derived ----------
 
@@ -579,6 +694,7 @@ export default function AssessmentPage() {
 
       const data = await res.json();
       const sid = data.sessionId ?? sessionId;
+      clearSavedProgress();
       router.push(`/report?sessionId=${sid}`);
     } catch (err) {
       setError(
@@ -804,6 +920,32 @@ export default function AssessmentPage() {
         {/* ---------- SORTING QUESTION ---------- */}
         {step === "maturity" && (
           <div>
+            {resumeOffer && (
+              <div className="mb-10 rounded-sm bg-navy/[0.04] px-6 py-5" role="status">
+                <p className="text-sm font-semibold text-navy">
+                  You have an unfinished diagnostic{resumeOffer.companyName ? ` for ${resumeOffer.companyName}` : ""}.
+                </p>
+                <p className="mt-1 text-sm text-foreground/60">
+                  {Object.keys(resumeOffer.responses || {}).length} of {resumeOffer.questions.length} questions answered. Your answers are saved on this device.
+                </p>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={resumeSavedProgress}
+                    className="bg-navy px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                  >
+                    Pick up where I left off
+                  </button>
+                  <button
+                    type="button"
+                    onClick={discardSavedProgress}
+                    className="px-5 py-2.5 text-sm font-semibold text-navy underline underline-offset-4"
+                  >
+                    Start over
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="text-center mb-10">
               <p className="text-xs font-semibold text-tertiary tracking-[0.3em] uppercase mb-3">
                 Before anything else

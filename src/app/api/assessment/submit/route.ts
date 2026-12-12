@@ -5,6 +5,7 @@
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
+import { rateLimit } from '@/lib/security/rate-limit';
 import { getSession, updateSession } from '@/lib/db/store';
 import { runDiagnostic } from '@/lib/diagnostic/engine';
 import { QUESTION_BY_ID } from '@/lib/diagnostic/questions-index';
@@ -12,6 +13,9 @@ import { servedOptionCount } from '@/lib/diagnostic/question-router';
 import type { AssessmentResponse } from '@/types/diagnostic';
 
 export async function POST(request: NextRequest) {
+  const limited = await rateLimit(request, 'submit', 40, 3600);
+  if (limited) return limited;
+
   try {
     const body = await request.json();
     const { sessionId, responses } = body as {

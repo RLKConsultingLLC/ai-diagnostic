@@ -30,6 +30,8 @@ export interface KV {
   ): Promise<unknown[]>;
   zcount(key: string, min: number, max: number): Promise<number>;
   scan(cursor: string | number, opts?: { match?: string; count?: number }): Promise<[string, string[]]>;
+  incr(key: string): Promise<number>;
+  expire(key: string, seconds: number): Promise<unknown>;
   ping(): Promise<string>;
 }
 
@@ -137,6 +139,18 @@ class FileStore implements KV {
     return ['0', Object.keys(this.read().strings).filter((k) => k.startsWith(prefix))];
   }
 
+  async incr(key: string): Promise<number> {
+    const data = this.read();
+    const next = Number(data.strings[key] || 0) + 1;
+    data.strings[key] = String(next);
+    this.write(data);
+    return next;
+  }
+
+  async expire(): Promise<unknown> {
+    return 1; // the dev file store keeps everything
+  }
+
   async ping(): Promise<string> {
     return 'PONG';
   }
@@ -168,6 +182,8 @@ function withPrefix(kv: KV, prefix: string): KV {
       const [next, keys] = await kv.scan(cursor, { ...opts, match: k(opts?.match ?? '*') });
       return [String(next), keys.map((key) => key.slice(prefix.length))];
     },
+    incr: (key) => kv.incr(k(key)),
+    expire: (key, seconds) => kv.expire(k(key), seconds),
     ping: () => kv.ping(),
   };
 }

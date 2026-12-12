@@ -7,6 +7,7 @@
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
+import { rateLimit } from '@/lib/security/rate-limit';
 import { getSession, updateSession } from '@/lib/db/store';
 import { generateFullReport } from '@/lib/ai/generate';
 import { getResearchProfile, getResearchStatus } from '@/lib/research/engine';
@@ -15,9 +16,12 @@ import { computeResearchAdjustments } from '@/lib/diagnostic/research-integratio
 export const maxDuration = 300;
 
 export async function POST(request: NextRequest) {
+  const limited = await rateLimit(request, 'report', 30, 3600);
+  if (limited) return limited;
+
   try {
     const body = await request.json();
-    const { sessionId } = body as { sessionId: string };
+    const { sessionId, force } = body as { sessionId: string; force?: boolean };
 
     if (!sessionId) {
       return NextResponse.json(
@@ -39,6 +43,21 @@ export async function POST(request: NextRequest) {
         { error: 'Diagnostic has not been completed for this session. Submit responses first.' },
         { status: 400 }
       );
+    }
+
+    // A finished report is served as stored. Before December 2026 every page
+    // view regenerated it: nine Claude calls, up to a minute of waiting, and a
+    // report whose wording changed between visits. Regenerating now takes
+    // force: true plus the admin token.
+    const adminToken = process.env.ADMIN_TOKEN;
+    const forced =
+      force === true && Boolean(adminToken) && request.headers.get('x-admin-token') === adminToken;
+    if (session.generatedReport && !forced) {
+      return NextResponse.json({
+        report: session.generatedReport,
+        paid: session.status === 'paid',
+        cached: true,
+      });
     }
 
     // Fetch background research if available

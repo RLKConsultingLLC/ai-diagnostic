@@ -5,6 +5,7 @@
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
+import { rateLimit } from '@/lib/security/rate-limit';
 import { createSession, updateSession } from '@/lib/db/store';
 import { isStoreUnavailable } from '@/lib/db/redis';
 import { getQuestionsForSession } from '@/lib/diagnostic/question-router';
@@ -15,6 +16,9 @@ import { sendDiagnosticStartedNotification } from '@/lib/email/sender';
 import { formatIndustryName } from '@/lib/diagnostic/economic';
 
 export async function POST(request: NextRequest) {
+  const limited = await rateLimit(request, 'start', 20, 3600);
+  if (limited) return limited;
+
   try {
     const body = await request.json();
     const profile = body as CompanyProfile;

@@ -26,7 +26,7 @@ export interface ReportEmailOutput {
 
 function formatCurrency(value: number): string {
   if (value >= 1_000_000) {
-    return `$${(value / 1_000_000).toFixed(1)}M`;
+    return `$${(value / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
   }
   if (value >= 1_000) {
     return `$${(value / 1_000).toFixed(0)}K`;
@@ -196,8 +196,8 @@ export interface StartedNotificationInput {
 
 function fmtUSD(n?: number): string {
   if (n == null) return 'n/a';
-  if (n >= 1_000_000_000) return `$${(n / 1_000_000_000).toFixed(1)}B`;
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000_000_000) return `$${(n / 1_000_000_000).toFixed(1).replace(/\.0$/, '')}B`;
+  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
   if (n >= 1_000) return `$${(n / 1_000).toFixed(0)}K`;
   return `$${n.toLocaleString()}`;
 }
