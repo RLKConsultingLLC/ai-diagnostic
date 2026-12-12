@@ -8,6 +8,7 @@
 // =============================================================================
 
 import Anthropic from '@anthropic-ai/sdk';
+import { FAST_CALL, maxTokens } from '@/lib/ai/model';
 import type { ReportSection } from '@/types/diagnostic';
 
 // ---------------------------------------------------------------------------
@@ -27,7 +28,6 @@ function getClient(): Anthropic {
   return _client;
 }
 
-const MODEL = 'claude-sonnet-4-6';
 
 // ---------------------------------------------------------------------------
 // Deduplication + Quality Pass
@@ -71,8 +71,8 @@ Return the cleaned report using this exact format for each section:
   try {
     const client = getClient();
     const response = await client.messages.create({
-      model: MODEL,
-      max_tokens: 16000, // Large enough for full report
+      ...FAST_CALL,
+      max_tokens: 20000, // non-streaming ceiling; covers thinking plus the full report
       system: systemPrompt,
       messages: [{ role: 'user', content: userPrompt }],
     });

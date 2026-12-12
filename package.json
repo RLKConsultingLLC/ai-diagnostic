@@ -11,15 +11,15 @@
     "prebuild": "node scripts/check-em-dashes.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.88.0",
+    "@anthropic-ai/sdk": "^0.137.0",
     "@react-pdf/renderer": "^4.4.1",
     "@stripe/stripe-js": "^9.1.0",
     "@upstash/redis": "^1.37.0",
-    "next": "16.1.6",
-    "react": "19.2.3",
-    "react-dom": "19.2.3",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "resend": "^6.11.0",
-    "stripe": "^22.0.1",
+    "stripe": "22.0.1",
     "uuid": "^13.0.0",
     "zod": "^4.3.6"
   },
@@ -30,7 +30,7 @@
     "@types/react-dom": "^19",
     "@types/uuid": "^10.0.0",
     "eslint": "^9",
-    "eslint-config-next": "16.1.6",
+    "eslint-config-next": "^16.5.1",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

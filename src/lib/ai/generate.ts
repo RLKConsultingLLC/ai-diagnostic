@@ -3,6 +3,7 @@
 // =============================================================================
 
 import Anthropic from '@anthropic-ai/sdk';
+import { FAST_CALL, NARRATIVE_CALL, maxTokens } from '@/lib/ai/model';
 import { v4 as uuidv4 } from 'uuid';
 import type {
   DiagnosticResult,
@@ -39,7 +40,6 @@ function getClient(): Anthropic {
   return _client;
 }
 
-const MODEL = 'claude-sonnet-4-6';
 const MAX_TOKENS = 2048;
 
 // ---------------------------------------------------------------------------
@@ -106,8 +106,8 @@ export async function generateReportSection(
   const guardedSystem = `${system}\n\n${NO_EM_DASH_DIRECTIVE}`;
 
   const response = await client.messages.create({
-    model: MODEL,
-    max_tokens: MAX_TOKENS,
+    ...NARRATIVE_CALL,
+    max_tokens: maxTokens(MAX_TOKENS),
     system: guardedSystem,
     messages: [{ role: 'user', content: fullUser }],
   });
@@ -163,8 +163,8 @@ async function patchStyleViolations(text: string, sectionSlug: string): Promise<
 
     const client = getClient();
     const response = await client.messages.create({
-      model: MODEL,
-      max_tokens: MAX_TOKENS,
+      ...FAST_CALL,
+      max_tokens: maxTokens(MAX_TOKENS),
       system: `You are a surgical line editor. Reproduce the text EXACTLY as given, changing only the minimal words required to fix the named problem. Keep every fact, number, heading, and markdown structure identical. Return only the corrected text.\n\n${NO_EM_DASH_DIRECTIVE}`,
       messages: [{
         role: 'user',
@@ -294,8 +294,8 @@ Rules:
 - Labels must be Comp. A through Comp. E (anonymized)`;
 
     const response = await client.messages.create({
-      model: MODEL,
-      max_tokens: 1024,
+      ...FAST_CALL,
+      max_tokens: maxTokens(1024),
       system: `You are an AI industry analyst. Respond ONLY with valid JSON array. No markdown, no explanation.\n\n${NO_EM_DASH_DIRECTIVE}`,
       messages: [{ role: 'user', content: prompt }],
     });

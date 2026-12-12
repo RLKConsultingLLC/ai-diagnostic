@@ -442,7 +442,14 @@ export default function AssessmentPage() {
         body: JSON.stringify(profile),
       });
 
-      if (!res.ok) throw new Error("Failed to start assessment session.");
+      if (!res.ok) {
+        const problem = await res.json().catch(() => null);
+        throw new Error(
+          res.status === 503 && problem?.error
+            ? problem.error
+            : "We could not start your diagnostic. Please try again."
+        );
+      }
 
       const data = await res.json();
       const sid = data.session?.id ?? data.sessionId ?? data.id;

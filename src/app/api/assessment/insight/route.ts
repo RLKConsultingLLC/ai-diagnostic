@@ -8,6 +8,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
+import { FAST_CALL, maxTokens } from '@/lib/ai/model';
 import { getResearchProfile, getResearchStatus } from '@/lib/research/engine';
 
 export const maxDuration = 60;
@@ -25,7 +26,6 @@ function getClient(): Anthropic {
   return _client;
 }
 
-const MODEL = 'claude-sonnet-4-6';
 
 const DIMENSION_LABELS: Record<string, string> = {
   adoption_behavior: 'Adoption Behavior',
@@ -146,8 +146,8 @@ export async function POST(request: NextRequest) {
 
     const client = getClient();
     const message = await client.messages.create({
-      model: MODEL,
-      max_tokens: layer.maxTokens,
+      ...FAST_CALL,
+      max_tokens: maxTokens(layer.maxTokens),
       system: layer.system,
       messages: [{ role: 'user', content: userPrompt }],
     });

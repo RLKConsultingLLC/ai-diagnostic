@@ -10,7 +10,7 @@
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
-import { Redis } from '@upstash/redis';
+import { getRedis } from '@/lib/db/redis';
 import type { AssessmentSession } from '@/types/diagnostic';
 
 export const maxDuration = 60;
@@ -18,12 +18,6 @@ export const maxDuration = 60;
 const SESSION_INDEX_KEY = 'sessions:index';
 const SESSION_PREFIX = 'session:';
 
-function getRedis(): Redis {
-  const url = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL)?.trim();
-  const token = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN)?.trim();
-  if (!url || !token) throw new Error('Redis env vars missing');
-  return new Redis({ url, token });
-}
 
 function getAuthToken(request: NextRequest): string | null {
   const header = request.headers.get('authorization');

@@ -14,7 +14,7 @@
 // 3. By the time they finish, we have a deep company profile ready
 // =============================================================================
 
-import { Redis } from '@upstash/redis';
+import { getRedis } from '@/lib/db/redis';
 import { CompanyProfile } from '@/types/diagnostic';
 import { ResearchJob, CompanyResearchProfile } from '@/types/research';
 import {
@@ -29,21 +29,6 @@ import { synthesizeResearchProfile } from './synthesize';
 // Redis client (singleton, shared with store.ts pattern)
 // ---------------------------------------------------------------------------
 
-let _redis: Redis | null = null;
-
-function getRedis(): Redis {
-  if (!_redis) {
-    const url = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL)?.trim();
-    const token = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN)?.trim();
-    if (!url || !token) {
-      throw new Error(
-        'UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN (or KV_REST_API_URL and KV_REST_API_TOKEN) must be set.'
-      );
-    }
-    _redis = new Redis({ url, token });
-  }
-  return _redis;
-}
 
 const RESEARCH_PREFIX = 'research:';
 // No TTL: research profiles persist forever alongside sessions so the full

@@ -13,7 +13,7 @@
 // time-range queries cheap without scanning every key in the database.
 // =============================================================================
 
-import { Redis } from '@upstash/redis';
+import { getRedis } from '@/lib/db/redis';
 import { v4 as uuidv4 } from 'uuid';
 import type { AssessmentSession, CompanyProfile, Industry } from '@/types/diagnostic';
 
@@ -21,22 +21,6 @@ import type { AssessmentSession, CompanyProfile, Industry } from '@/types/diagno
 // Redis client (singleton)
 // ---------------------------------------------------------------------------
 
-let _redis: Redis | null = null;
-
-function getRedis(): Redis {
-  if (!_redis) {
-    // Upstash's own names first; Vercel's Upstash integration injects KV_*.
-    const url = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL)?.trim();
-    const token = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN)?.trim();
-    if (!url || !token) {
-      throw new Error(
-        'UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN (or KV_REST_API_URL and KV_REST_API_TOKEN) must be set.'
-      );
-    }
-    _redis = new Redis({ url, token });
-  }
-  return _redis;
-}
 
 const SESSION_PREFIX = 'session:';
 const SESSION_INDEX_KEY = 'sessions:index'; // sorted set, scored by createdAt epoch ms

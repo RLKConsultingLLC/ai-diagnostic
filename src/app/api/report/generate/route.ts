@@ -11,8 +11,8 @@ import { getSession, updateSession } from '@/lib/db/store';
 import { generateFullReport } from '@/lib/ai/generate';
 import { getResearchProfile, getResearchStatus } from '@/lib/research/engine';
 import { computeResearchAdjustments } from '@/lib/diagnostic/research-integration';
-// Report generation calls Claude and can take 30-90s
-export const maxDuration = 120;
+// Report generation calls Claude nine times in parallel, with style retries.
+export const maxDuration = 300;
 
 export async function POST(request: NextRequest) {
   try {

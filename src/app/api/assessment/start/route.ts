@@ -6,6 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createSession, updateSession } from '@/lib/db/store';
+import { isStoreUnavailable } from '@/lib/db/redis';
 import { getQuestionsForSession } from '@/lib/diagnostic/question-router';
 import { startBackgroundResearch } from '@/lib/research/engine';
 import { validateCompanyProfile } from '@/lib/validation/intake';
@@ -70,6 +71,16 @@ export async function POST(request: NextRequest) {
     );
   } catch (err: unknown) {
     console.error('[POST /api/assessment/start]', err);
+    if (isStoreUnavailable(err)) {
+      return NextResponse.json(
+        {
+          error:
+            'The diagnostic is offline for a short time. Nothing you entered was lost. Please try again in a few minutes, or write to hello@rlkconsultingco.com and we will send your link.',
+          code: 'store_unavailable',
+        },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       { error: 'Failed to create assessment session' },
       { status: 500 }

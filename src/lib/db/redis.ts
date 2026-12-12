@@ -1,0 +1,199 @@
+// =============================================================================
+// RLK AI Diagnostic. Shared key-value client
+// =============================================================================
+// One place that decides where data lives.
+//
+//   Production            Upstash Redis over REST. Missing credentials throw.
+//   Local development     A JSON file at .data/dev-store.json, so local work
+//                         never writes test sessions into the production
+//                         dataset and still runs when the cloud store is down.
+//
+// Force either mode with DIAGNOSTIC_STORE=redis or DIAGNOSTIC_STORE=file.
+// The file store implements only the commands this app uses.
+// =============================================================================
+
+import { Redis } from '@upstash/redis';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export interface KV {
+  get<T = unknown>(key: string): Promise<T | null>;
+  set(key: string, value: string): Promise<unknown>;
+  del(key: string): Promise<unknown>;
+  zadd(key: string, entry: { score: number; member: string }): Promise<unknown>;
+  zrem(key: string, member: string): Promise<unknown>;
+  zrange(
+    key: string,
+    min: number,
+    max: number,
+    opts?: { byScore?: boolean; rev?: boolean; offset?: number; count?: number }
+  ): Promise<unknown[]>;
+  zcount(key: string, min: number, max: number): Promise<number>;
+  scan(cursor: string | number, opts?: { match?: string; count?: number }): Promise<[string, string[]]>;
+  ping(): Promise<string>;
+}
+
+export type StoreMode = 'redis' | 'file';
+
+function redisCredentials(): { url: string; token: string } | null {
+  // Upstash's own names first. Vercel's Upstash integration injects KV_*.
+  const url = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL)?.trim();
+  const token = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN)?.trim();
+  return url && token ? { url, token } : null;
+}
+
+export function storeMode(): StoreMode {
+  const forced = process.env.DIAGNOSTIC_STORE?.trim().toLowerCase();
+  if (forced === 'file' || forced === 'redis') return forced;
+  if (process.env.NODE_ENV === 'production') return 'redis';
+  return 'file';
+}
+
+// ---------------------------------------------------------------------------
+// File-backed store for local development
+// ---------------------------------------------------------------------------
+
+interface FileData {
+  strings: Record<string, string>;
+  zsets: Record<string, Record<string, number>>;
+}
+
+class FileStore implements KV {
+  private file = path.join(process.cwd(), '.data', 'dev-store.json');
+
+  private read(): FileData {
+    try {
+      return JSON.parse(fs.readFileSync(this.file, 'utf8')) as FileData;
+    } catch {
+      return { strings: {}, zsets: {} };
+    }
+  }
+
+  private write(data: FileData): void {
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    const tmp = `${this.file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(data));
+    fs.renameSync(tmp, this.file);
+  }
+
+  async get<T = unknown>(key: string): Promise<T | null> {
+    const value = this.read().strings[key];
+    return value === undefined ? null : (value as unknown as T);
+  }
+
+  async set(key: string, value: string): Promise<unknown> {
+    const data = this.read();
+    data.strings[key] = value;
+    this.write(data);
+    return 'OK';
+  }
+
+  async del(key: string): Promise<unknown> {
+    const data = this.read();
+    delete data.strings[key];
+    this.write(data);
+    return 1;
+  }
+
+  async zadd(key: string, entry: { score: number; member: string }): Promise<unknown> {
+    const data = this.read();
+    data.zsets[key] = { ...(data.zsets[key] || {}), [entry.member]: entry.score };
+    this.write(data);
+    return 1;
+  }
+
+  async zrem(key: string, member: string): Promise<unknown> {
+    const data = this.read();
+    if (data.zsets[key]) delete data.zsets[key][member];
+    this.write(data);
+    return 1;
+  }
+
+  async zrange(
+    key: string,
+    min: number,
+    max: number,
+    opts: { byScore?: boolean; rev?: boolean; offset?: number; count?: number } = {}
+  ): Promise<unknown[]> {
+    // With rev the caller passes (max, min), matching Redis semantics.
+    const lo = Math.min(min, max);
+    const hi = Math.max(min, max);
+    const entries = Object.entries(this.read().zsets[key] || {})
+      .filter(([, score]) => score >= lo && score <= hi)
+      .sort((a, b) => a[1] - b[1]);
+    if (opts.rev) entries.reverse();
+    const offset = opts.offset ?? 0;
+    const count = opts.count ?? entries.length;
+    return entries.slice(offset, offset + count).map(([member]) => member);
+  }
+
+  async zcount(key: string, min: number, max: number): Promise<number> {
+    return Object.values(this.read().zsets[key] || {}).filter((s) => s >= min && s <= max).length;
+  }
+
+  async scan(_cursor: string | number, opts: { match?: string } = {}): Promise<[string, string[]]> {
+    const prefix = (opts.match || '*').replace(/\*$/, '');
+    return ['0', Object.keys(this.read().strings).filter((k) => k.startsWith(prefix))];
+  }
+
+  async ping(): Promise<string> {
+    return 'PONG';
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Singleton
+// ---------------------------------------------------------------------------
+
+let _kv: KV | null = null;
+
+export function getRedis(): KV {
+  if (_kv) return _kv;
+  if (storeMode() === 'file') {
+    _kv = new FileStore();
+    return _kv;
+  }
+  const creds = redisCredentials();
+  if (!creds) {
+    throw new Error(
+      'UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN (or KV_REST_API_URL and KV_REST_API_TOKEN) must be set.'
+    );
+  }
+  _kv = new Redis(creds) as unknown as KV;
+  return _kv;
+}
+
+// ---------------------------------------------------------------------------
+// Health
+// ---------------------------------------------------------------------------
+
+const HEARTBEAT_KEY = 'meta:heartbeat';
+
+/**
+ * Reads and writes one small key. Used by the health endpoint and by the daily
+ * keep-alive job. The write matters: Upstash deletes free databases after 14
+ * days without activity, which took this app down in October 2026.
+ */
+export async function touchStore(): Promise<{ ok: boolean; mode: StoreMode; ms: number; error?: string }> {
+  const started = Date.now();
+  const mode = storeMode();
+  try {
+    const kv = getRedis();
+    await kv.set(HEARTBEAT_KEY, new Date().toISOString());
+    await kv.get(HEARTBEAT_KEY);
+    return { ok: true, mode, ms: Date.now() - started };
+  } catch (err) {
+    return {
+      ok: false,
+      mode,
+      ms: Date.now() - started,
+      error: err instanceof Error ? err.name : 'UnknownError',
+    };
+  }
+}
+
+/** True when an error came from the data store being unreachable or unconfigured. */
+export function isStoreUnavailable(err: unknown): boolean {
+  const text = err instanceof Error ? `${err.name} ${err.message} ${String((err as { cause?: unknown }).cause ?? '')}` : String(err);
+  return /ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|fetch failed|must be set|UpstashError|WRONGPASS|NOPERM/i.test(text);
+}
