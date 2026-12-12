@@ -6,6 +6,7 @@
 // =============================================================================
 
 import type { AssessmentResponse, ResponseQualityMetrics } from '@/types/diagnostic';
+import { isDontKnowResponse } from './questions-index';
 
 const FAST_THRESHOLD_MS = 3000; // Responses under 3s are suspiciously fast
 const STRAIGHT_LINE_THRESHOLD = 10; // Same answer 10+ times in a row
@@ -32,11 +33,20 @@ export function assessResponseQuality(
     (r) => (r.durationMs || 0) < FAST_THRESHOLD_MS
   ).length;
 
-  // Straight-line detection: same selectedOptionIndex N+ times in a row
+  // Straight-line detection: same selectedOptionIndex N+ times in a row.
+  // "I don't know" answers are excluded first: a leader who genuinely cannot
+  // answer a stretch of questions is a visibility gap (a real finding), not a
+  // careless respondent.
+  const straightLineCandidates = responses.filter(
+    (r) => !isDontKnowResponse(r.questionId, r.selectedOptionIndex)
+  );
   let straightLineDetected = false;
   let streak = 1;
-  for (let i = 1; i < responses.length; i++) {
-    if (responses[i].selectedOptionIndex === responses[i - 1].selectedOptionIndex) {
+  for (let i = 1; i < straightLineCandidates.length; i++) {
+    if (
+      straightLineCandidates[i].selectedOptionIndex ===
+      straightLineCandidates[i - 1].selectedOptionIndex
+    ) {
       streak++;
       if (streak >= STRAIGHT_LINE_THRESHOLD) {
         straightLineDetected = true;

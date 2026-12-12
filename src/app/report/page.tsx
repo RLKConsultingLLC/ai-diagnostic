@@ -19,6 +19,9 @@ import {
   computeDiagnosticModifier,
 } from "@/lib/diagnostic/economic";
 import { buildCalibrationOverlay, type CalibrationOverlay, type DimensionCalibration } from "@/lib/research/calibration";
+import { INDUSTRY_BENCHMARKS } from "@/lib/diagnostic/scoring";
+import { QUESTION_BY_ID } from "@/lib/diagnostic/questions-index";
+import ScorecardDownload from "@/app/report/components/Scorecard";
 import type { CompanyResearchProfile } from "@/types/research";
 // SensitivitySection removed. not shown to clients
 
@@ -301,6 +304,10 @@ function ReportPage() {
   }
 
   // ---------- Results ----------
+  // Readiness-track sessions (companies that have not started with AI) get
+  // section framing about starting well instead of optimizing performance.
+  const isReadiness = result?.track === "readiness";
+
   return (
     <Shell illustrative={isIllustrative} companyName={result?.companyProfile.companyName ?? ""}>
       {error && (
@@ -314,7 +321,10 @@ function ReportPage() {
       {/* Full Report */}
       {result && (
         <div className="mb-8">
-          <SaveInteractiveReportButton companyName={result.companyProfile.companyName} />
+          <div className="flex flex-wrap items-center gap-3">
+            <SaveInteractiveReportButton companyName={result.companyProfile.companyName} />
+            <ScorecardDownload result={result} />
+          </div>
           {/* ================================================================= */}
           {/* REPORT COVER / TITLE BLOCK                                        */}
           {/* ================================================================= */}
@@ -360,12 +370,109 @@ function ReportPage() {
           </section>
 
           {/* Floating Table of Contents */}
-          <FloatingTOC />
+          <FloatingTOC readiness={isReadiness} />
+
+          {/* ================================================================= */}
+          {/* THE 30-SECOND READ. everything above the fold, no scrolling     */}
+          {/* ================================================================= */}
+          {(() => {
+            const sorted = [...result.dimensionScores].sort((a, b) => a.normalizedScore - b.normalizedScore);
+            const scoredDims = sorted.filter((d) => d.questionCount > 0);
+            const firstMove = scoredDims[0];
+            const gapTotal = result.visibilityGap?.total ?? 0;
+            const industryBench = INDUSTRY_BENCHMARKS[result.companyProfile.industry];
+            const topLever = result.sensitivityAnalysis?.topImpactQuestions?.find(
+              (i) => (i.annualValueDelta ?? 0) > 0
+            );
+            return (
+              <section className="bg-white border border-light p-6 md:p-8 mb-10 shadow-sm">
+                <p className="text-[10px] font-semibold tracking-[0.35em] uppercase text-tertiary mb-6">
+                  The 30-Second Read
+                </p>
+                <div className="grid md:grid-cols-3 gap-8">
+                  {/* Score, archetype, industry position */}
+                  <div>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-5xl font-bold text-navy">{result.overallScore}</span>
+                      <span className="text-sm text-tertiary">/100</span>
+                    </div>
+                    <p className="text-sm font-semibold text-secondary mt-1.5">
+                      Stage {result.stageClassification.primaryStage}: {result.stageClassification.stageName}
+                    </p>
+                    {result.archetype && (
+                      <div className="mt-3">
+                        <p className="text-[10px] font-semibold tracking-[0.25em] uppercase text-tertiary mb-0.5">
+                          Your pattern
+                        </p>
+                        <p className="text-sm font-bold text-navy leading-snug">
+                          {result.archetype.name}
+                        </p>
+                        <p className="text-xs text-foreground/60 mt-1 leading-relaxed">
+                          {result.archetype.line}
+                        </p>
+                      </div>
+                    )}
+                    {industryBench && (
+                      <p className="text-xs text-tertiary mt-3 leading-relaxed">
+                        {industryBench.label} modeled average: {industryBench.avgScore}.
+                        Top quartile: {industryBench.topQuartile}. You: {result.overallScore}.
+                      </p>
+                    )}
+                  </div>
+                  {/* Dimension bars */}
+                  <div className="space-y-3">
+                    {result.dimensionScores.map((ds) => (
+                      <DimensionBar key={ds.dimension} score={ds} />
+                    ))}
+                  </div>
+                  {/* The number + the priced first move */}
+                  <div className="flex flex-col justify-between gap-4">
+                    <div>
+                      <p className="text-[10px] font-semibold tracking-[0.25em] uppercase text-tertiary mb-1">
+                        {isReadiness ? "Value on the table" : "Unrealized value"}
+                      </p>
+                      <p className="text-xl font-bold text-navy">
+                        {fmtUSD(result.economicEstimate.unrealizedValueLow)} to {fmtUSD(result.economicEstimate.unrealizedValueHigh)}
+                      </p>
+                      <p className="text-xs text-tertiary mt-1">per year, at your revenue and headcount</p>
+                    </div>
+                    {gapTotal > 0 && (
+                      <p className="text-xs text-foreground/70 leading-relaxed">
+                        You answered &quot;I don&apos;t know&quot; {gapTotal} time{gapTotal === 1 ? "" : "s"}.
+                        Those are visibility gaps, and they are findings too: what
+                        leadership cannot see, it cannot manage.
+                      </p>
+                    )}
+                    {firstMove && (
+                      <div>
+                        <p className="text-[10px] font-semibold tracking-[0.25em] uppercase text-tertiary mb-1">
+                          Start here
+                        </p>
+                        <p className="text-sm font-semibold text-navy">
+                          {dimensionLabel(firstMove.dimension)}
+                        </p>
+                        <p className="text-xs text-tertiary mt-0.5">
+                          {topLever && topLever.annualValueDelta
+                            ? `Your single highest-leverage fix is worth an estimated ${fmtUSD(topLever.annualValueDelta)} per year. The plan below opens with it.`
+                            : `Your lowest scored dimension at ${firstMove.normalizedScore}/100. The plan below opens with it.`}
+                        </p>
+                        {topLever && topLever.annualValueDelta ? (
+                          <p className="text-xs text-foreground/60 mt-1.5 leading-relaxed">
+                            The lever: {lcFirst(topLever.questionText.replace(/\?$/, ""))}.
+                          </p>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </section>
+            );
+          })()}
 
           {/* ================================================================= */}
           {/* SECTION 1: EXECUTIVE SUMMARY                                */}
           {/* ================================================================= */}
-          <section id="section-1" className="bg-white border border-light border-t-[3px] border-t-navy/10 p-6 md:p-10 lg:p-12 mb-10 shadow-sm scroll-mt-16">
+          <section id="section-1" className="bg-white border border-light p-6 md:p-10 lg:p-12 mb-10 shadow-sm scroll-mt-16">
             <SectionHeader number={1} title="Executive Summary" />
 
             {(() => {
@@ -377,8 +484,8 @@ function ReportPage() {
               return (
                 <div className="mt-6 space-y-6">
                   {/* Lead paragraph. the headline */}
-                  <div className="border-l-4 border-navy pl-5">
-                    <p className="text-base text-foreground/80 leading-relaxed">
+                  <div>
+                    <p className="text-[1.05rem] text-foreground/80 leading-relaxed">
                       {result.companyProfile.companyName} scores <strong className="text-secondary">{result.overallScore}/100</strong> on
                       AI organizational maturity, placing it at <strong className="text-secondary">Stage {result.stageClassification.primaryStage}: {result.stageClassification.stageName}</strong>.
                       {result.overallScore >= 60
@@ -390,56 +497,17 @@ function ReportPage() {
                     </p>
                   </div>
 
-                  <div className="grid md:grid-cols-3 gap-6">
-                    {/* Key metrics sidebar */}
-                    <div className="bg-offwhite border border-light p-5">
-                      <p className="text-xs font-semibold tracking-widest uppercase text-tertiary mb-4">
-                        At a Glance
-                      </p>
-                      <div className="space-y-4">
-                        <KeyMetric
-                          label="Overall AI Maturity"
-                          value={`${result.overallScore}/100`}
-                          color={result.overallScore >= 60 ? "#0B1D3A" : result.overallScore >= 40 ? "#6B7F99" : "#A8B5C4"}
-                        />
-                        <KeyMetric
-                          label="Maturity Stage"
-                          value={`Stage ${result.stageClassification.primaryStage}`}
-                          subvalue={result.stageClassification.stageName}
-                          color="#364E6E"
-                        />
-                        <KeyMetric
-                          label="Unrealized Annual Value"
-                          value={`${fmtUSD(result.economicEstimate.unrealizedValueLow)}. ${fmtUSD(result.economicEstimate.unrealizedValueHigh)}`}
-                          color="#0B1D3A"
-                        />
-                        <KeyMetric
-                          label="Primary Constraint"
-                          value={dimensionLabel(weakest?.dimension || "")}
-                          subvalue={`${weakest?.normalizedScore}/100`}
-                          color="#A8B5C4"
-                        />
-                        <KeyMetric
-                          label="Organizational Strength"
-                          value={dimensionLabel(strongest?.dimension || "")}
-                          subvalue={`${strongest?.normalizedScore}/100`}
-                          color="#0B1D3A"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Detailed findings */}
-                    <div className="md:col-span-2 space-y-1">
+                  <div>
+                    <div className="space-y-1">
                       <SubCollapsible title="The Structural Reality" hint="View dimension analysis" defaultOpen icon={<svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21" /></svg>}>
                         <p className="text-sm text-foreground/70 leading-relaxed">
                           Across five behavioral dimensions, {result.companyProfile.companyName}&apos;s strongest area
                           is <strong className="text-secondary">{dimensionLabel(strongest?.dimension || "")}</strong> ({strongest?.normalizedScore}/100),
-                          indicating {dimensionInterpretation(strongest?.dimension || "", strongest?.normalizedScore || 0).toLowerCase()} The
+                          indicating {fixAICase(dimensionInterpretation(strongest?.dimension || "", strongest?.normalizedScore || 0).toLowerCase())} The
                           primary constraint is <strong className="text-secondary">{dimensionLabel(weakest?.dimension || "")}</strong> ({weakest?.normalizedScore}/100):{" "}
-                          {dimensionInterpretation(weakest?.dimension || "", weakest?.normalizedScore || 0).toLowerCase()}{" "}
+                          {fixAICase(dimensionInterpretation(weakest?.dimension || "", weakest?.normalizedScore || 0).toLowerCase())}{" "}
                           <strong className="text-secondary">Until this dimension improves, it will act as a ceiling on the returns from every other AI investment.</strong>{" "}
-                          See Section 2 for the AI posture diagnosis and Section 3 for structural constraints that translate
-                          these scores into actionable intelligence.
+                          Section 2 shows the full diagnosis. Section 3 shows what is causing it.
                         </p>
                       </SubCollapsible>
 
@@ -449,11 +517,9 @@ function ReportPage() {
                           {fmtUSD(result.economicEstimate.unrealizedValueHigh)}</strong> in annual unrealized value. productivity improvement that {result.companyProfile.companyName} is <strong className="text-secondary">not capturing</strong> while
                           competitors in {ind} are. The estimated current capture rate is{" "}
                           <strong className="text-secondary">{correctedCapturePercent}%</strong>. derived from a 7-input model that combines your industry group, maturity stage, and five behavioral
-                          dimension scores from the diagnostic (fully documented in Section 10 → &quot;Estimating AI Value Capture Percentages&quot;).
+                          dimension scores from the diagnostic (fully documented in Section 9, &quot;Estimating AI Value Capture Percentages&quot;).
                           That translates to approximately <strong className="text-secondary">{fmtUSD(Math.round(unrealizedMid / 4))}{" "}
-                          forfeited per quarter</strong>. Section 5 provides the transparent methodology behind every assumption. your CFO should stress-test these before making investment decisions.
-                          Section 6 translates this unrealized value into specific P&L impact: what it means for
-                          revenue growth, operating margin, and cost structure over 12-24 months.
+                          forfeited per quarter</strong>. Section 5 shows every assumption and what the number means for your P&L. Your CFO should argue with each one before you spend.
                         </p>
                       </SubCollapsible>
 
@@ -511,9 +577,8 @@ function ReportPage() {
                             <div className="text-sm text-foreground/70 leading-relaxed space-y-2">
                               <p>
                                 <strong className="text-secondary">Priority #1: {dimensionLabel(weakest?.dimension || "")}</strong> at {weakest?.normalizedScore}/100 is the
-                                binding constraint on all other AI investments. Improving this dimension from Stage {result.stageClassification.primaryStage} levels
-                                to Stage {Math.min(5, result.stageClassification.primaryStage + 1)} unlocks disproportionate value because every
-                                other dimension is throttled by this bottleneck.
+                                binding constraint on all other AI investments. Improving it one stage pays more than improving anything
+                                else, because every other dimension is throttled behind it.
                               </p>
                               {highRisks > 0 && (
                                 <p>
@@ -525,8 +590,8 @@ function ReportPage() {
                               <p>
                                 The structural imbalance between <strong className="text-secondary">{maxIdx?.name}</strong> ({maxIdx?.score}/100)
                                 and <strong className="text-secondary">{minIdx?.name}</strong> ({minIdx?.score}/100) means
-                                targeted investment in {minIdx?.name?.toLowerCase()} will produce outsized returns: you are not starting
-                                from zero, you are closing a gap between what your organization can do and what it can govern and prove.
+                                targeted investment in {minIdx?.name?.toLowerCase()} will produce outsized returns. The work is
+                                closing a gap between what your organization can do and what it can govern and prove.
                               </p>
                               <p>
                                 The gap between diagnosis and impact is <strong className="text-secondary">a concrete 90-day operationalization
@@ -538,6 +603,31 @@ function ReportPage() {
                       </SubCollapsible>
                     </div>
                   </div>
+
+                  {/* The blind spots. what leadership could not answer */}
+                  {result.visibilityGap && result.visibilityGap.total > 0 && (
+                    <div className="bg-offwhite border border-light p-5">
+                      <p className="text-xs font-semibold tracking-widest uppercase text-tertiary mb-2">
+                        What leadership could not answer
+                      </p>
+                      <ul className="text-sm text-foreground/70 leading-relaxed space-y-1.5 mb-3">
+                        {result.visibilityGap.questionIds.slice(0, 5).map((qid) => {
+                          const q = QUESTION_BY_ID.get(qid);
+                          return q ? <li key={qid}>{q.text}</li> : null;
+                        })}
+                        {result.visibilityGap.questionIds.length > 5 && (
+                          <li className="text-tertiary">
+                            and {result.visibilityGap.questionIds.length - 5} more
+                          </li>
+                        )}
+                      </ul>
+                      <p className="text-xs text-tertiary leading-relaxed">
+                        Getting these numbers is the cheapest work in this report,
+                        and it unblocks everything else. Assign each one an owner
+                        this week.
+                      </p>
+                    </div>
+                  )}
 
                   {/* Detailed narrative if available */}
                   {report?.sections?.find((s) => s.slug === "executive-summary")?.content && (
@@ -558,9 +648,9 @@ function ReportPage() {
           <CollapsibleSection
             sectionId="section-2"
             number={2}
-            title="AI Posture Diagnosis"
+            title={isReadiness ? "Where You Stand Today" : "AI Posture Diagnosis"}
             summary="Five behavioral dimensions measuring how your organization actually behaves around AI: who uses it, who governs it, how fast decisions move, and whether anyone can prove it is working."
-            insight={`${result.companyProfile.companyName}'s weakest dimension is ${dimensionLabel([...result.dimensionScores].sort((a, b) => a.normalizedScore - b.normalizedScore)[0]?.dimension || "")} at ${[...result.dimensionScores].sort((a, b) => a.normalizedScore - b.normalizedScore)[0]?.normalizedScore}/100 - this is the primary bottleneck constraining all other AI investments.`}
+            insight={`${result.companyProfile.companyName}'s weakest dimension is ${dimensionLabel([...result.dimensionScores].sort((a, b) => a.normalizedScore - b.normalizedScore)[0]?.dimension || "")} at ${[...result.dimensionScores].sort((a, b) => a.normalizedScore - b.normalizedScore)[0]?.normalizedScore}/100. Fix it first; it caps everything else.`}
             preview={
               (() => {
                 // Parse the AI narrative and split by dimension headings
@@ -710,9 +800,9 @@ function ReportPage() {
           <CollapsibleSection
             sectionId="section-3"
             number={3}
-            title="Structural Constraints"
-            summary="Three composite indices distill your 61 responses into the metrics that matter: can your organization govern AI, capture its value, and move fast enough to stay competitive?"
-            insight={`The structural gap between your strongest and weakest composite index is ${Math.max(...result.compositeIndices.map(ci => ci.score)) - Math.min(...result.compositeIndices.map(ci => ci.score))} points - this imbalance is where organizational friction compounds.`}
+            title={isReadiness ? "What Will Get in the Way" : "Structural Constraints"}
+            summary={`Three composite indices distill your ${result.responses.length} answers into the metrics that matter: can your organization govern AI, capture its value, and move fast enough to stay competitive?`}
+            insight={`The structural gap between your strongest and weakest composite index is ${Math.max(...result.compositeIndices.map(ci => ci.score)) - Math.min(...result.compositeIndices.map(ci => ci.score))} points. That gap is where friction compounds.`}
             preview={
               (() => {
                 const narrativeContent = report?.sections?.find((s) => s.slug === "structural-constraints")?.content || "";
@@ -778,9 +868,9 @@ function ReportPage() {
           <CollapsibleSection
             sectionId="section-4"
             number={4}
-            title="Competitive Positioning & Industry Intelligence"
-            summary={`Where ${result.companyProfile.companyName} stands relative to peers in ${industryLabel(result.companyProfile.industry)}. Competitor positions are informed by industry benchmarks, public filings, news coverage of competitor AI investments, analyst research, and market intelligence - then anonymized for confidentiality.`}
-            insight={`Based on industry intelligence, at least one competitor in ${industryLabel(result.companyProfile.industry)} is already operating at AI maturity levels significantly above ${result.companyProfile.companyName}'s current position - the competitive window to close this gap is narrowing.`}
+            title={isReadiness ? "The Cost of Waiting" : "Competitive Positioning & Industry Intelligence"}
+            summary={`Where ${result.companyProfile.companyName} stands relative to peers in ${industryLabel(result.companyProfile.industry)}. Competitor positions are informed by industry benchmarks, public filings, news coverage of competitor AI investments, analyst research, and market intelligence, then anonymized.`}
+            insight={`Based on industry intelligence, at least one competitor in ${industryLabel(result.companyProfile.industry)} is already operating well above ${result.companyProfile.companyName}'s position. The window is narrowing.`}
             preview={
               <>
                 <CompetitiveMatrix
@@ -895,13 +985,13 @@ function ReportPage() {
           </CollapsibleSection>
 
           {/* ================================================================= */}
-          {/* SECTION 5: ECONOMIC IMPACT MODEL                            */}
+          {/* SECTION 5: THE ECONOMIC CASE (model + P&L translation)       */}
           {/* ================================================================= */}
           <CollapsibleSection
             sectionId="section-5"
             number={5}
-            title="Economic Impact Model"
-            summary={`An estimated ${fmtUSD(result.economicEstimate.unrealizedValueLow)} to ${fmtUSD(result.economicEstimate.unrealizedValueHigh)} in unrealized annual AI value, with an estimated ${correctedCapturePercent}% currently captured. Transparent methodology with every assumption stated.`}
+            title={isReadiness ? "The Economic Opportunity" : "The Economic Case"}
+            summary={`An estimated ${fmtUSD(result.economicEstimate.unrealizedValueLow)} to ${fmtUSD(result.economicEstimate.unrealizedValueHigh)} in unrealized annual AI value, what it means for revenue, margins, and cost structure, and every assumption behind the numbers.`}
           >
             {/* Cost of Inaction. shown directly first, the headline number */}
             <div className="grid sm:grid-cols-3 gap-4 md:gap-6 mb-4">
@@ -959,7 +1049,7 @@ function ReportPage() {
 
             <p className="text-sm text-foreground/60 mb-4">
               {getEconomicScaleContext(result.companyProfile.employeeCount)}{" "}
-              Every assumption is stated and every input sourced. see &quot;How We Calculate These Numbers&quot; below for the full 4-step derivation, and Section 10 (&quot;Estimating AI Value Capture Percentages&quot;) for the complete capture rate methodology, matrix, and sources.
+              Every assumption is stated and every input sourced. see &quot;How We Calculate These Numbers&quot; below for the full 4-step derivation, and Section 9 (&quot;Estimating AI Value Capture Percentages&quot;) for the complete capture rate methodology, matrix, and sources.
               Your CFO should <strong className="text-secondary">stress-test these assumptions</strong> before making investment decisions.
             </p>
 
@@ -1019,7 +1109,7 @@ function ReportPage() {
                           It estimates what percentage of the AI-addressable potential your organization is{" "}
                           <em>actually capturing today</em>. Here is how the {finalCapturePercent}% is derived:
                         </p>
-                        <div className="pl-3 border-l-2 border-navy/20 space-y-2 text-[13px]">
+                        <div className="space-y-2 text-[13px]">
                           <p>
                             <strong className="text-secondary">Input 1. Industry group baseline:</strong>{" "}
                             Your industry group ({groupLabel[group] || group}) at Stage {result.stageClassification.primaryStage} ({result.stageClassification.stageName})
@@ -1068,17 +1158,13 @@ function ReportPage() {
                   your internal data. Every input and weight is documented in Section {10}.
                 </p>
             </SubCollapsible>
-          </CollapsibleSection>
 
-          {/* ================================================================= */}
-          {/* SECTION 6: P&L BUSINESS CASE                                */}
-          {/* ================================================================= */}
-          <CollapsibleSection
-            sectionId="section-6"
-            number={6}
-            title="The Business Case: P&L Impact Analysis"
-            summary={`Translates unrealized AI value into specific revenue growth, operating margin improvement, and cost structure changes for a ${fmtUSD(result.companyProfile.revenue)} revenue organization.`}
-          >
+            <div className="mt-12 pt-10 border-t border-light">
+              <p className="text-xs font-semibold tracking-[0.3em] uppercase text-tertiary mb-2">
+                The P&L Translation
+              </p>
+            </div>
+
 
             {(() => {
               const pnl = getPnLImpact(
@@ -1098,12 +1184,12 @@ function ReportPage() {
                 <div className="mt-6 space-y-8">
                   {/* Intro */}
                   <p className="text-sm text-foreground/60">
-                    Section 5 quantified the unrealized value. This section translates that into
-                    the language of your P&L - how AI investment (or the absence of it) flows through
+                    The numbers above sized the unrealized value. Here is what it
+                    means in the language of your P&L:
                     <strong className="text-secondary"> revenue, margins, cost structure, talent economics, and risk exposure</strong> over the next
                     12-24 months. Every dollar figure below is derived from {result.companyProfile.companyName}&apos;s
-                    actual revenue of <strong className="text-secondary">{fmtUSD(result.companyProfile.revenue)}</strong>, the estimated {correctedCapturePercent}% capture rate (Section 10 → &quot;Estimating AI Value Capture Percentages&quot;), and industry benchmarks
-                    for {industryLabel(result.companyProfile.industry)}.
+                    actual revenue of <strong className="text-secondary">{fmtUSD(result.companyProfile.revenue)}</strong>, the estimated {correctedCapturePercent}% capture rate, and industry benchmarks
+                    for {industryLabel(result.companyProfile.industry)}. Full capture methodology sits in Section 9.
                   </p>
 
                   {/* Stage narrative callout. collapsed by default */}
@@ -1166,15 +1252,16 @@ function ReportPage() {
                 </div>
               );
             })()}
+
           </CollapsibleSection>
 
           {/* ================================================================= */}
-          {/* SECTION 7: SECURITY & GOVERNANCE RISK ASSESSMENT            */}
+          {/* SECTION 6: SECURITY & GOVERNANCE RISK ASSESSMENT            */}
           {/* ================================================================= */}
           <CollapsibleSection
-            sectionId="section-7"
-            number={7}
-            title="Security & Governance Risk Assessment"
+            sectionId="section-6"
+            number={6}
+            title={isReadiness ? "Guardrails Before You Start" : "Security & Governance Risk Assessment"}
             summary={`Risk exposure analysis calibrated to ${result.companyProfile.regulatoryIntensity} regulatory intensity in ${industryLabel(result.companyProfile.industry)}. Covers shadow AI, compliance, data governance, and organizational liability.`}
             insight={(() => { const count = getRiskDetails(result.dimensionScores, result.companyProfile.industry, result.companyProfile.regulatoryIntensity).filter(r => r.severity === "high").length; return `${count} high-severity ${count === 1 ? "risk" : "risks"} identified. In ${industryLabel(result.companyProfile.industry)}, the regulatory cost of inadequate AI governance is accelerating - 62% of organizations have experienced an AI-related risk event in the past 18 months.`; })()}
             preview={
@@ -1237,12 +1324,12 @@ function ReportPage() {
           </CollapsibleSection>
 
           {/* ================================================================= */}
-          {/* SECTION 8: VENDOR & PARTNER LANDSCAPE ASSESSMENT            */}
+          {/* SECTION 7: VENDOR & PARTNER LANDSCAPE ASSESSMENT            */}
           {/* ================================================================= */}
           <CollapsibleSection
-            sectionId="section-8"
-            number={8}
-            title="Vendor & Partner Landscape Assessment"
+            sectionId="section-7"
+            number={7}
+            title={isReadiness ? "Your First Stack" : "Vendor & Partner Assessment"}
             summary={`Independent vendor analysis with buy/build/partner recommendations for ${result.companyProfile.primaryAIUseCases?.slice(0, 2).join(", ").replace(/_/g, " ") || "your AI use cases"}. Includes negotiation intelligence and lock-in risk assessment.`}
           >
             {/* --- 1. HOW WE EVALUATE VENDORS --- */}
@@ -1398,7 +1485,7 @@ function ReportPage() {
                     { lever: "Data Portability Guarantees", group: "Risk", likelihood: "low" as const, tcvImpact: "low" as const, description: `Full data export in standard formats with 30-day extraction windows. ${result.companyProfile.regulatoryIntensity === 'high' ? `In ${industryLabel(result.companyProfile.industry)}, this is a regulatory requirement. leverage compliance mandates to negotiate.` : `Training data and fine-tuned models are proprietary IP. Most vendors resist this hard. expect pushback.`}` },
                     { lever: "Model-Agnostic Architecture", group: "Risk", likelihood: "medium" as const, tcvImpact: "medium" as const, description: `Allow model swaps without renegotiation. The LLM landscape shifts quarterly. Require API-compatible alternatives.` },
                     { lever: "Performance SLAs with Teeth", group: "Protection", likelihood: "high" as const, tcvImpact: "high" as const, description: `Tie payments to measurable outcomes: latency, accuracy, uptime. Include penalty clauses for model degradation.` },
-                    { lever: "Termination Without Penalty", group: "Protection", likelihood: "medium" as const, tcvImpact: "medium" as const, description: `90-day termination clauses with data return guarantees. ${result.stageClassification.primaryStage <= 2 ? `3-year lock-ins made today will be regretted in 18 months.` : `The vendor landscape is volatile enough that long-term lock-ins carry material risk.`}` },
+                    { lever: "Termination Without Penalty", group: "Protection", likelihood: "medium" as const, tcvImpact: "medium" as const, description: `90-day termination clauses with data return guarantees. ${result.stageClassification.primaryStage <= 2 ? `3-year lock-ins made today will be regretted in 18 months.` : `The vendor market is volatile enough that long-term lock-ins carry material risk.`}` },
                   ];
                   const groups = [
                     { name: "Pricing", color: "#0B1D3A" },
@@ -1437,12 +1524,12 @@ function ReportPage() {
           </CollapsibleSection>
 
           {/* ================================================================= */}
-          {/* SECTION 9: MESSAGES FOR THE BOARD                          */}
+          {/* SECTION 8: MESSAGES FOR THE BOARD                          */}
           {/* ================================================================= */}
           <CollapsibleSection
-            sectionId="section-9"
-            number={9}
-            title="Messages for the Board"
+            sectionId="section-8"
+            number={8}
+            title={isReadiness ? "Messages for Your Leadership Team" : "Messages for the Board"}
             summary={`Board-ready findings structured as decision items for ${result.companyProfile.companyName}. Includes peer board intelligence, ${getBoardAsks(result.overallScore, result.stageClassification.primaryStage, result.economicEstimate).length} recommended asks, and governance recommendations aligned to NACD best practices.`}
           >
                 <p className="text-sm text-foreground/60 mb-4">
@@ -1579,15 +1666,15 @@ function ReportPage() {
           </CollapsibleSection>
 
           {/* ================================================================= */}
-          {/* SECTION 10: METHODOLOGY, DATA SOURCES & CITATIONS              */}
+          {/* SECTION 9: METHODOLOGY, DATA SOURCES & CITATIONS               */}
           {/* ================================================================= */}
           <CollapsibleSection
-            sectionId="section-10"
-            number={10}
+            sectionId="section-9"
+            number={9}
             title="Methodology, Data Sources & Citations"
             summary="Complete scoring methodology, every data source consulted, and full research citation list so every number in this report can be independently verified."
           >
-            <MethodologySection result={result} sectionNumber={10} bare />
+            <MethodologySection result={result} sectionNumber={9} bare />
           </CollapsibleSection>
 
           {/* ================================================================= */}
@@ -1599,16 +1686,16 @@ function ReportPage() {
                 Next Steps
               </p>
               <h2 className="text-2xl md:text-3xl font-bold text-white mb-4">
-                Ready to Operationalize?
+                Ready to Act on This?
               </h2>
               <p className="text-sm text-white/70 leading-relaxed mb-6">
                 This diagnostic identified{" "}
                 <strong className="text-white">{fmtUSD(result.economicEstimate.unrealizedValueLow)} to{" "}
                 {fmtUSD(result.economicEstimate.unrealizedValueHigh)}</strong>{" "}
                 in unrealized AI value for {result.companyProfile.companyName}.
-                Closing that gap requires a <strong className="text-white">tailored 90-day operationalization plan</strong>.
-                RLK builds these with clients: translating diagnostic findings into
-                specific governance structures, vendor decisions, and organizational changes.
+                Capturing it takes a <strong className="text-white">90-day plan with named owners</strong>.
+                RLK builds these with clients: findings turned into governance,
+                vendor decisions, and organizational change.
               </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
                 <a
@@ -1647,7 +1734,7 @@ function ReportPage() {
               RLK methodology.
             </p>
             <p className="text-[11px] text-foreground/50 leading-relaxed mb-3">
-              Market intelligence, competitive analysis, industry benchmarks, vendor landscape data,
+              Market intelligence, competitive analysis, industry benchmarks, vendor market data,
               regulatory context, and certain narrative sections of this report are enriched using
               AI-powered research tools that aggregate and synthesize publicly available information
               including SEC EDGAR filings, published industry reports, news sources, and analyst research.
@@ -2199,7 +2286,7 @@ function StageDisplay({ stage, dimensionScores }: { stage: StageClassification; 
 // Dimension Bar
 // ---------------------------------------------------------------------------
 
-function DimensionBar({ score }: { score: DimensionScore }) {
+function DimensionBar({ score, notVisible }: { score: DimensionScore; notVisible?: boolean }) {
   const barColor =
     score.normalizedScore >= 80
       ? "#0B1D3A"
@@ -2210,6 +2297,25 @@ function DimensionBar({ score }: { score: DimensionScore }) {
       : score.normalizedScore >= 20
       ? "#A8B5C4"
       : "#CED5DD";
+
+  // A dimension answered entirely with "I don't know" has no score at all.
+  // Rendering a zero bar would say "you are terrible at this" when the
+  // finding is "you cannot see this yet." Different problem, different fix.
+  if (notVisible || score.questionCount === 0) {
+    return (
+      <div>
+        <div className="flex items-center justify-between mb-1.5">
+          <span className="text-sm font-medium text-foreground/80">
+            {dimensionLabel(score.dimension)}
+          </span>
+          <span className="text-xs font-semibold uppercase tracking-wider text-tertiary">
+            Not visible yet
+          </span>
+        </div>
+        <div className="h-3 bg-offwhite border border-light border-dashed overflow-hidden" />
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -2356,6 +2462,15 @@ function industryLabel(slug: string, displayLabel?: string): string {
 // Currency formatter (used by full report sections)
 // ---------------------------------------------------------------------------
 
+function lcFirst(text: string): string {
+  const t = text.charAt(0).toLowerCase() + text.slice(1);
+  return t.replace(/\bai\b/g, "AI");
+}
+
+function fixAICase(text: string): string {
+  return text.replace(/\bai\b/g, "AI");
+}
+
 function fmtUSD(n: number): string {
   if (Math.abs(n) >= 1_000_000_000) {
     return `$${(n / 1_000_000_000).toFixed(1).replace(/\.0$/, "")}B`;
@@ -2430,15 +2545,27 @@ const TOC_SECTIONS = [
   { id: "section-2", number: 2, label: "Posture Diagnosis" },
   { id: "section-3", number: 3, label: "Constraints" },
   { id: "section-4", number: 4, label: "Competitive Intel" },
-  { id: "section-5", number: 5, label: "Economic Impact" },
-  { id: "section-6", number: 6, label: "P&L Analysis" },
-  { id: "section-7", number: 7, label: "Risk Assessment" },
-  { id: "section-8", number: 8, label: "Vendor Landscape" },
-  { id: "section-9", number: 9, label: "Board Messages" },
-  { id: "section-10", number: 10, label: "Methodology" },
+  { id: "section-5", number: 5, label: "The Economic Case" },
+  { id: "section-6", number: 6, label: "Risk Assessment" },
+  { id: "section-7", number: 7, label: "Vendor Market" },
+  { id: "section-8", number: 8, label: "Board Messages" },
+  { id: "section-9", number: 9, label: "Methodology" },
 ] as const;
 
-function FloatingTOC() {
+const TOC_SECTIONS_READINESS = [
+  { id: "section-1", number: 1, label: "Executive Summary" },
+  { id: "section-2", number: 2, label: "Where You Stand" },
+  { id: "section-3", number: 3, label: "Headwinds" },
+  { id: "section-4", number: 4, label: "Cost of Waiting" },
+  { id: "section-5", number: 5, label: "The Opportunity" },
+  { id: "section-6", number: 6, label: "Guardrails" },
+  { id: "section-7", number: 7, label: "First Stack" },
+  { id: "section-8", number: 8, label: "Leadership Notes" },
+  { id: "section-9", number: 9, label: "Methodology" },
+] as const;
+
+function FloatingTOC({ readiness = false }: { readiness?: boolean }) {
+  const tocSections = readiness ? TOC_SECTIONS_READINESS : TOC_SECTIONS;
   const [activeId, setActiveId] = useState<string>("");
   const [isSticky, setIsSticky] = useState(false);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -2459,7 +2586,7 @@ function FloatingTOC() {
       { rootMargin: "-80px 0px -60% 0px", threshold: 0 }
     );
 
-    TOC_SECTIONS.forEach(({ id }) => {
+    tocSections.forEach(({ id }) => {
       const el = document.getElementById(id);
       if (el) observer.observe(el);
     });
@@ -2518,7 +2645,7 @@ function FloatingTOC() {
 
           {/* Section links. min-w-max ensures they scroll instead of shrink */}
           <div className="flex items-center gap-0.5 px-2 py-1.5 min-w-max">
-            {TOC_SECTIONS.map(({ id, number, label }) => {
+            {tocSections.map(({ id, number, label }) => {
               const isActive = activeId === id;
               return (
                 <button
@@ -2565,7 +2692,7 @@ function CollapsibleSection({
   // interactive HTML file. No React state needed.
   return (
     <section id={sectionId} className="print-section scroll-mt-16">
-      <details className="group bg-white border border-light border-t-[3px] border-t-navy/10 p-6 md:p-10 lg:p-12 mb-10 shadow-sm">
+      <details className="group bg-white border border-light p-6 md:p-10 lg:p-12 mb-10 shadow-sm">
         <summary className="list-none w-full text-left cursor-pointer">
           <div className="mb-2">
             <div className="flex items-center gap-4">
@@ -2978,9 +3105,8 @@ function PullQuote({ content }: { content: string }) {
   }
   if (!bestStat || !bestContext) return null;
   return (
-    <div className="my-4 flex items-stretch gap-0">
-      <div className="w-1 bg-navy flex-shrink-0" />
-      <div className="bg-navy/[0.03] px-5 py-4 flex-1">
+    <div className="my-4">
+      <div className="bg-navy/[0.03] border border-light px-5 py-4">
         <p className="text-2xl font-bold text-navy mb-1 tracking-tight">{bestStat}</p>
         <p className="text-xs text-foreground/60 leading-relaxed">{bestContext.replace(bestStat, "").replace(/^\s*[-,.:]\s*/, "").trim()}</p>
       </div>
@@ -4764,7 +4890,7 @@ function getFreeMaturityAnalysis(
     technology: `Technology companies face a unique paradox: they build AI for others but often lag in applying it to their own operations. GitHub's 2024 developer survey found that engineering teams using AI-assisted development ship 55% more features with 30% fewer defects. Meta's internal productivity data shows AI-augmented teams reduce time-to-market by 40%. Microsoft reports that Copilot adoption across their enterprise yields 29% faster task completion. For ${companyName} at ${rev} revenue, the productivity gap compounds: Gartner estimates that technology firms below Stage 3 AI maturity experience 2-3x higher employee attrition as top talent migrates to AI-forward employers.`,
     retail_ecommerce: `Retail is being reshaped by AI at every point in the value chain. Amazon's AI-driven demand forecasting reduces inventory carrying costs by 25%, while Walmart's machine learning models have cut out-of-stock rates by 30%. McKinsey's 2024 retail report found that AI-personalized customer experiences drive 15-25% higher conversion rates and 20% larger average order values. Starbucks attributes $1B+ in incremental revenue to its AI recommendation engine. For ${companyName} at ${rev}, BCG estimates that retailers below Stage 3 AI maturity forfeit 2-4% of annual revenue through suboptimal pricing, inventory misallocation, and generic customer experiences.`,
     manufacturing: `Manufacturing AI adoption separates leaders from laggards at a rate unseen since lean production. Siemens reports that AI-driven predictive maintenance reduces unplanned downtime by 50% and extends equipment life by 20-40%. Toyota's AI quality control systems catch defects 10x faster than human inspection. McKinsey's 2024 industrial survey found that AI-mature manufacturers achieve 15-30% higher OEE (Overall Equipment Effectiveness). For a manufacturer of ${companyName}'s scale, Deloitte estimates the productivity gap between Stage ${stage} and Stage 4+ organizations equates to 5-8% of operating margin. a competitive gap that widens every quarter.`,
-    energy_utilities: `The energy sector is deploying AI to manage grid complexity, optimize asset performance, and navigate the clean energy transition. Duke Energy's AI-driven grid management reduced outage duration by 30% and prevented $150M in infrastructure failures. BP's machine learning models optimize refinery output by 2-3%, worth hundreds of millions annually at scale. McKinsey's 2024 energy report found that AI-mature utilities achieve 20-35% better asset utilization. For ${companyName} at ${rev}, the infrastructure-heavy nature of energy makes AI maturity gaps especially costly: Accenture estimates that utilities at Stage ${stage} spend 25-40% more on maintenance per asset than AI-optimized peers.`,
+    energy_utilities: `The energy sector is deploying AI to manage grid complexity, optimize asset performance, and manage the clean energy transition. Duke Energy's AI-driven grid management reduced outage duration by 30% and prevented $150M in infrastructure failures. BP's machine learning models optimize refinery output by 2-3%, worth hundreds of millions annually at scale. McKinsey's 2024 energy report found that AI-mature utilities achieve 20-35% better asset utilization. For ${companyName} at ${rev}, the infrastructure-heavy nature of energy makes AI maturity gaps especially costly: Accenture estimates that utilities at Stage ${stage} spend 25-40% more on maintenance per asset than AI-optimized peers.`,
     shipping_logistics: `Logistics is undergoing an AI-driven revolution in route optimization, demand forecasting, and warehouse automation. UPS's ORION system saves 100M miles annually through AI-optimized routing. approximately $400M in fuel and labor costs. Maersk reports 15% improvement in container utilization through predictive demand modeling. Amazon's AI-driven warehouse robotics process orders 4x faster than manual operations. McKinsey's 2024 logistics report found that AI-mature supply chain operators achieve 15-25% lower cost-to-serve. For ${companyName} at ${rev}, Deloitte estimates Stage ${stage} logistics companies carry 20-35% higher per-unit costs than AI-optimized competitors.`,
     consulting_services: `Professional services and consulting firms face an AI inflection point: McKinsey's own internal data shows AI-augmented consultants deliver analyses 40% faster with broader evidence bases. Deloitte reports that AI-assisted audit teams cover 100% of transactions versus the 5-10% sample historically possible. EY's AI-driven tax automation handles routine compliance 60% faster. For ${companyName} at ${rev}, the leverage model amplifies AI's impact: BCG estimates that consulting and professional services firms at Stage ${stage} achieve 15-25% lower utilization rates because their people spend disproportionate time on tasks AI could accelerate or automate.`,
     aerospace_defense: `Aerospace and defense is among the most AI-intensive industries by R&D spend. Lockheed Martin's AI-driven predictive maintenance for the F-35 program reduced unscheduled downtime by 40%. Boeing's digital twin simulations powered by machine learning cut design iteration cycles from months to days. The DoD's 2024 AI strategy requires all major contractors to demonstrate AI integration capabilities for future contract eligibility. For ${companyName}, Deloitte's defense sector analysis shows that contractors below Stage 3 AI maturity are increasingly disadvantaged in competitive bids, as the DoD explicitly weights AI capability in source selection criteria.`,
@@ -6677,7 +6803,7 @@ function getBoardFindings(
   const findings = [
     {
       headline: `AI maturity is at Stage ${stage.primaryStage} (${stage.stageName}): ${overallScore >= 60 ? "progressing but not yet differentiated" : overallScore >= 40 ? "early stage with significant unrealized potential" : "foundational gaps require immediate attention"}`,
-      detail: `The organization scores ${overallScore}/100 on AI maturity across 61 behavioral questions. This places ${profile.companyName} ${overallScore >= 60 ? "near the industry median with opportunity to accelerate into the top quartile" : overallScore >= 40 ? "below the industry median, consistent with organizations that have invested in AI tooling but not yet built the organizational infrastructure to scale" : "in the bottom quartile, indicating that AI is not yet a meaningful part of operations and the competitive gap is widening"}.`,
+      detail: `The organization scores ${overallScore}/100 across the behavioral diagnostic. This places ${profile.companyName} ${overallScore >= 60 ? "near the industry median with opportunity to accelerate into the top quartile" : overallScore >= 40 ? "below the industry median, consistent with organizations that have invested in AI tooling but not yet built the organizational infrastructure to scale" : "in the bottom quartile, indicating that AI is not yet a meaningful part of operations and the competitive gap is widening"}.`,
       severity: overallScore >= 60 ? "info" : overallScore >= 40 ? "high" : "critical",
     },
     {

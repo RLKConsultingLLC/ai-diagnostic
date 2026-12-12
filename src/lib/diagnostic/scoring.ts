@@ -11,9 +11,40 @@ import {
   Dimension,
   DimensionScore,
   Industry,
+  VisibilityGap,
 } from '@/types/diagnostic';
-import { DIAGNOSTIC_QUESTIONS, QUESTIONS_BY_DIMENSION } from './questions';
+import { QUESTION_BY_ID, isDontKnowResponse } from './questions-index';
 import { getIndustryWeightModifiers } from './customization';
+
+// ---------------------------------------------------------------------------
+// VISIBILITY GAP
+// ---------------------------------------------------------------------------
+// "I don't know" answers are excluded from scoring and counted here instead.
+// A cluster of them is a finding in its own right: the organization cannot
+// see parts of its own operation.
+// ---------------------------------------------------------------------------
+
+export function computeVisibilityGap(responses: AssessmentResponse[]): VisibilityGap {
+  const byDimension: Partial<Record<Dimension, number>> = {};
+  const questionIds: string[] = [];
+
+  for (const r of responses) {
+    if (!isDontKnowResponse(r.questionId, r.selectedOptionIndex)) continue;
+    const q = QUESTION_BY_ID.get(r.questionId);
+    if (!q) continue;
+    byDimension[q.dimension] = (byDimension[q.dimension] || 0) + 1;
+    questionIds.push(r.questionId);
+  }
+
+  return { total: questionIds.length, byDimension, questionIds };
+}
+
+/** Responses that carry a real answer (excludes don't-know). */
+export function scoredResponses(responses: AssessmentResponse[]): AssessmentResponse[] {
+  return responses.filter(
+    (r) => !isDontKnowResponse(r.questionId, r.selectedOptionIndex)
+  );
+}
 
 // ---------------------------------------------------------------------------
 // DIMENSION SCORING
@@ -32,11 +63,11 @@ export function computeDimensionScores(
   ];
 
   const industryModifiers = getIndustryWeightModifiers(profile.industry);
+  const scorable = scoredResponses(responses);
 
   return dimensions.map((dimension) => {
-    const dimensionQuestions = QUESTIONS_BY_DIMENSION[dimension] || [];
-    const dimensionResponses = responses.filter((r) => {
-      const q = DIAGNOSTIC_QUESTIONS.find((q) => q.id === r.questionId);
+    const dimensionResponses = scorable.filter((r) => {
+      const q = QUESTION_BY_ID.get(r.questionId);
       return q?.dimension === dimension;
     });
 
@@ -44,7 +75,7 @@ export function computeDimensionScores(
     let weightSum = 0;
 
     for (const response of dimensionResponses) {
-      const question = DIAGNOSTIC_QUESTIONS.find((q) => q.id === response.questionId);
+      const question = QUESTION_BY_ID.get(response.questionId);
       if (!question) continue;
 
       const industryMod = industryModifiers[dimension] ?? 1.0;
@@ -64,7 +95,7 @@ export function computeDimensionScores(
       rawScore: Math.round(rawScore * 100) / 100,
       normalizedScore: Math.min(100, Math.max(0, normalizedScore)),
       questionCount: dimensionResponses.length,
-      maxPossible: dimensionQuestions.length * maxScorePerQuestion,
+      maxPossible: dimensionResponses.length * maxScorePerQuestion,
     };
   });
 }
@@ -121,6 +152,38 @@ export const ECONOMIC_TRANSLATION_COMPONENTS: { questionId: string; weight: numb
 ];
 
 // ---------------------------------------------------------------------------
+// READINESS TRACK COMPOSITE COMPONENTS
+// ---------------------------------------------------------------------------
+// R-question equivalents so the three signature indices exist on both tracks.
+// computeCompositeIndex skips components with no response, so the union of
+// both lists is safe to evaluate for any session.
+// ---------------------------------------------------------------------------
+
+export const READINESS_AUTHORITY_FRICTION_COMPONENTS: { questionId: string; weight: number }[] = [
+  { questionId: 'R-AS-01', weight: 1.5 },  // Tool approval path
+  { questionId: 'R-AS-03', weight: 1.2 },  // Budget reallocation
+  { questionId: 'R-AS-04', weight: 1.3 },  // Legal/compliance posture
+  { questionId: 'R-AS-05', weight: 1.0 },  // Data access
+  { questionId: 'R-WI-04', weight: 0.8 },  // Change communication
+];
+
+export const READINESS_DECISION_VELOCITY_COMPONENTS: { questionId: string; weight: number }[] = [
+  { questionId: 'R-DV-01', weight: 1.5 },  // Idea to action
+  { questionId: 'R-DV-02', weight: 1.3 },  // Kill discipline
+  { questionId: 'R-DV-03', weight: 1.1 },  // Procurement speed
+  { questionId: 'R-DV-04', weight: 1.0 },  // Competitive response
+  { questionId: 'R-AS-03', weight: 0.7 },  // Budget velocity (cross-dimension)
+];
+
+export const READINESS_ECONOMIC_TRANSLATION_COMPONENTS: { questionId: string; weight: number }[] = [
+  { questionId: 'R-ET-01', weight: 1.5 },  // Workflow cost baseline
+  { questionId: 'R-ET-02', weight: 1.4 },  // Investment measurement
+  { questionId: 'R-ET-03', weight: 1.3 },  // Recovered capacity plan
+  { questionId: 'R-ET-04', weight: 1.2 },  // Finance involvement
+  { questionId: 'R-WI-03', weight: 0.8 },  // Time visibility (cross-dimension)
+];
+
+// ---------------------------------------------------------------------------
 // COMPOSITE INDEX CALCULATOR
 // ---------------------------------------------------------------------------
 
@@ -130,7 +193,7 @@ function computeCompositeIndex(
   name: string,
   slug: 'authority_friction' | 'decision_velocity' | 'economic_translation'
 ): CompositeIndex {
-  const responseMap = new Map(responses.map((r) => [r.questionId, r]));
+  const responseMap = new Map(scoredResponses(responses).map((r) => [r.questionId, r]));
 
   let weightedSum = 0;
   let totalWeight = 0;
@@ -165,21 +228,24 @@ function computeCompositeIndex(
 }
 
 export function computeAllIndices(responses: AssessmentResponse[]): CompositeIndex[] {
+  // Evaluate the union of both tracks' component lists. Components without a
+  // matching response are skipped inside computeCompositeIndex, so a session
+  // from either track (or a legacy 61-question session) resolves correctly.
   return [
     computeCompositeIndex(
-      AUTHORITY_FRICTION_COMPONENTS,
+      [...AUTHORITY_FRICTION_COMPONENTS, ...READINESS_AUTHORITY_FRICTION_COMPONENTS],
       responses,
       'Authority Friction Index',
       'authority_friction'
     ),
     computeCompositeIndex(
-      DECISION_VELOCITY_COMPONENTS,
+      [...DECISION_VELOCITY_COMPONENTS, ...READINESS_DECISION_VELOCITY_COMPONENTS],
       responses,
       'Decision Velocity Index',
       'decision_velocity'
     ),
     computeCompositeIndex(
-      ECONOMIC_TRANSLATION_COMPONENTS,
+      [...ECONOMIC_TRANSLATION_COMPONENTS, ...READINESS_ECONOMIC_TRANSLATION_COMPONENTS],
       responses,
       'Economic Translation Index',
       'economic_translation'

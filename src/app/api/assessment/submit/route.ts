@@ -7,7 +7,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession, updateSession } from '@/lib/db/store';
 import { runDiagnostic } from '@/lib/diagnostic/engine';
-import { DIAGNOSTIC_QUESTIONS } from '@/lib/diagnostic/questions';
+import { QUESTION_BY_ID } from '@/lib/diagnostic/questions-index';
+import { servedOptionCount } from '@/lib/diagnostic/question-router';
 import type { AssessmentResponse } from '@/types/diagnostic';
 
 export async function POST(request: NextRequest) {
@@ -33,34 +34,35 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate each response has a valid question and score
-    const validQuestionIds = new Set(DIAGNOSTIC_QUESTIONS.map((q) => q.id));
+    // Validate each response has a valid question and score. Questions are
+    // served with an appended "I don't know" option one index past the bank's
+    // stored options; it carries a score of 0.
     for (const r of responses) {
-      if (!validQuestionIds.has(r.questionId)) {
+      const question = QUESTION_BY_ID.get(r.questionId);
+      if (!question) {
         return NextResponse.json(
           { error: `Invalid questionId: ${r.questionId}` },
           { status: 400 }
         );
       }
-      const question = DIAGNOSTIC_QUESTIONS.find((q) => q.id === r.questionId);
-      if (
-        question &&
-        (r.selectedOptionIndex < 0 || r.selectedOptionIndex >= question.options.length)
-      ) {
+      const maxIndex = servedOptionCount(question) - 1;
+      if (r.selectedOptionIndex < 0 || r.selectedOptionIndex > maxIndex) {
         return NextResponse.json(
           { error: `Invalid option index ${r.selectedOptionIndex} for question ${r.questionId}` },
           { status: 400 }
         );
       }
-      // Verify submitted score matches the actual option score (prevents tampering)
-      if (question) {
-        const expectedScore = question.options[r.selectedOptionIndex]?.score;
-        if (expectedScore !== undefined && r.score !== expectedScore) {
-          return NextResponse.json(
-            { error: `Score mismatch for question ${r.questionId}` },
-            { status: 400 }
-          );
-        }
+      // Verify submitted score matches the actual option score (prevents
+      // tampering). The appended don't-know option scores 0.
+      const expectedScore =
+        r.selectedOptionIndex < question.options.length
+          ? question.options[r.selectedOptionIndex]?.score
+          : 0;
+      if (expectedScore !== undefined && r.score !== expectedScore) {
+        return NextResponse.json(
+          { error: `Score mismatch for question ${r.questionId}` },
+          { status: 400 }
+        );
       }
     }
 
@@ -73,8 +75,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Run the diagnostic engine
-    const result = runDiagnostic(responses, session.companyProfile);
+    // Run the diagnostic engine on the session's track
+    const result = runDiagnostic(responses, session.companyProfile, session.track);
 
     // Persist results to session
     await updateSession(sessionId, {

@@ -52,7 +52,7 @@ export default function Home() {
         <div className="relative mx-auto max-w-6xl px-6 py-24 md:py-32 lg:py-36">
           <div className="text-center max-w-4xl mx-auto">
             <p className="text-tertiary text-xs md:text-sm font-semibold tracking-[0.3em] uppercase mb-6">
-              For CIOs who have run enough pilots
+              For leaders at every stage of AI, including none
             </p>
             <h1 className="text-4xl md:text-5xl lg:text-[3.5rem] leading-[1.1] font-bold text-navy tracking-tight mb-8">
               Your AI investments are working.
@@ -60,17 +60,13 @@ export default function Home() {
             </h1>
             <div className="mx-auto w-16 h-px bg-navy/20 mb-8" />
             <p className="text-lg md:text-xl text-foreground/70 leading-relaxed mb-4 max-w-2xl mx-auto">
-              Pilots succeed in isolation. Productivity improves in pockets.
-              Yet at the enterprise level, boards see no meaningful margin
-              expansion, operating models remain intact, and decision speed
-              stays constrained by legacy structures.
+              Pilots succeed. Pockets of productivity appear. The P&amp;L never
+              moves. This diagnostic finds the structural reason in 22
+              questions, whether you run fifty AI tools or none at all.
             </p>
-            <p className="text-base md:text-lg text-foreground/55 leading-relaxed mb-12 max-w-2xl mx-auto">
-              This is the diagnostic that explains why. Built
-              on the same frameworks RLK developed across a decade at
-              McKinsey and Deloitte, it identifies the structural barriers
-              preventing your AI investments from translating into enterprise
-              value.
+            <p className="text-base text-foreground/55 leading-relaxed mb-12 max-w-2xl mx-auto">
+              Built on frameworks from a decade at McKinsey and Deloitte.
+              Answering I don&apos;t know counts as a finding.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 items-center justify-center">
               <Link
@@ -93,7 +89,7 @@ export default function Home() {
                 </svg>
               </Link>
               <span className="text-sm text-tertiary">
-                20 minutes. No tools audit. Just operating-model truth.
+                Free. About 8 minutes. No tools audit, no sales call.
               </span>
             </div>
           </div>
@@ -111,24 +107,20 @@ export default function Home() {
               The Problem
             </p>
             <h2 className="text-2xl md:text-3xl text-white mb-6">
-              AI is not failing inside your organization.
-              It is colliding with management structures designed for a
-              different information environment.
+              AI keeps colliding with an org chart built for 1995.
             </h2>
             <p className="text-white/60 leading-relaxed">
-              The tools work. Individual contributors report meaningful
-              productivity gains. But the organization surrounding those
-              tools has not adapted. Approval chains still assume scarce
-              information. Governance frameworks still treat AI as an IT
-              project. Financial measurement still cannot connect deployed
-              capabilities to bottom-line impact.
+              Approval chains still assume information is scarce. Governance
+              still treats AI as an IT project. Finance still cannot see the
+              return. The collision shows up as stalled pilots and a flat
+              P&amp;L.
             </p>
           </div>
           <div className="grid md:grid-cols-3 gap-px bg-white/10">
             {[
-              { stat: "87%", text: "of organizations use AI in at least one business function, yet only a small fraction can point to measurable bottom-line impact." },
-              { stat: "3x", text: "the number of AI pilots launched vs. those that reach production. Most organizations are stuck between experimentation and operational integration." },
-              { stat: "6\u201312+", text: "months from AI use case identification to funded pilot in most enterprises. By the time approval arrives, the competitive window has narrowed." },
+              { stat: "95%", text: "of enterprise AI pilots produce no measurable P&L return. (MIT NANDA, 2025)" },
+              { stat: "4 of 33", text: "AI proofs-of-concept reach production. The rest die in review. (IDC, 2025)" },
+              { stat: "13%", text: "of companies are actually ready to capture AI value. (Cisco AI Readiness Index, 2025)" },
             ].map((item) => (
               <div key={item.stat} className="bg-navy p-8">
                 <div className="text-4xl md:text-5xl font-bold text-white/90 mb-3 tracking-tight">{item.stat}</div>
@@ -150,12 +142,11 @@ export default function Home() {
               What You Receive
             </p>
             <h2 className="text-2xl md:text-3xl mb-3">
-              Not another maturity assessment. A structural diagnosis.
+              A structural diagnosis, in the medical sense
             </h2>
             <p className="text-tertiary text-base max-w-2xl mx-auto">
-              The AI Diagnostic measures five hidden dimensions that
-              determine whether your AI investments translate into
-              enterprise value, or evaporate.
+              Five hidden dimensions decide whether AI money turns into
+              enterprise value or evaporates. This measures all five.
             </p>
           </div>
           {/* Five dimensions. left accent bar cards */}
@@ -167,7 +158,7 @@ export default function Home() {
               { title: "Decision Velocity", desc: "How fast your organization moves from insight to action." },
               { title: "Economic Translation", desc: "Whether AI value shows up in financial statements or vanishes." },
             ].map((dim, i) => (
-              <div key={dim.title} className="bg-white p-6 border-l-[3px] border-l-navy md:border-l-0 md:border-b-[3px] md:border-b-navy">
+              <div key={dim.title} className="bg-white p-6">
                 <div className="text-[10px] font-bold text-navy/30 tracking-widest uppercase mb-2">0{i + 1}</div>
                 <h3 className="text-sm font-bold text-navy mb-2">{dim.title}</h3>
                 <p className="text-xs text-foreground/60 leading-relaxed">{dim.desc}</p>
@@ -178,11 +169,11 @@ export default function Home() {
           {/* Three deliverables. McKinsey-style accent bar cards */}
           <div className="mt-16 grid md:grid-cols-3 gap-8">
             {[
-              { title: "Behavioral Diagnosis", text: "61 behavioral questions that diagnose how your people actually interact with AI, not which tools you purchased. The gap between those two things is where value disappears." },
-              { title: "Financial Quantification", text: "Dollar-denominated unrealized value your board can act on. Not vendor ROI projections. An independent economic model that translates behavioral patterns into financial exposure." },
-              { title: "Board-Ready Report", text: "An interactive board briefing designed for executive and board audiences, with collapsible sections that work in any browser. Enriched with company-specific intelligence from public filings, news, and competitive analysis. Includes a 90-day action plan with named owners." },
+              { title: "Behavioral Diagnosis", text: "22 adaptive questions about how your organization actually behaves. That is where value appears or disappears." },
+              { title: "Financial Quantification", text: "The dollar value you are leaving on the table, from an independent economic model. Numbers your CFO can argue with." },
+              { title: "Board-Ready Report", text: "A nine-section interactive briefing, enriched with public intelligence on your company, ending in a 90-day plan with named owners." },
             ].map((item) => (
-              <div key={item.title} className="bg-offwhite border border-light border-l-[3px] border-l-navy p-8">
+              <div key={item.title} className="bg-offwhite border border-light p-8">
                 <h3 className="text-lg font-semibold mb-3">{item.title}</h3>
                 <p className="text-foreground/70 text-sm leading-relaxed">{item.text}</p>
               </div>
@@ -219,26 +210,13 @@ export default function Home() {
                   <p className="text-xs text-tertiary">Founder, RLK Consulting</p>
                 </div>
               </div>
-              <p className="text-foreground/70 leading-relaxed mb-5">
-                Ryan has spent nearly 15 years in consulting, including a
-                decade across McKinsey &amp; Company and Deloitte, advising
-                CIOs, CTOs, and senior technology leaders on strategy,
-                performance, and organizational transformation. She is the
-                author of <em>The Human and Machine Company</em> (2026).
-              </p>
-              <p className="text-foreground/70 leading-relaxed mb-5">
-                Her work sits at the intersection of technology strategy
-                and organizational design. She has advised leaders inside
-                Fortune 50 enterprises and small founder-led companies,
-                across insurance, banking, healthcare, logistics, government,
-                consumer retail, aerospace, and technology environments.
-              </p>
               <p className="text-foreground/70 leading-relaxed mb-8">
-                This diagnostic is a productized version of the assessment
-                Ryan has conducted by hand for enterprise clients. The same
-                frameworks, the same analytical rigor, the same CIO-grade
-                output. Delivered in 20 minutes instead of 6 weeks, at a
-                fraction of the cost.
+                Ryan spent close to fifteen years advising CIOs and senior
+                technology leaders, including a decade across McKinsey &amp;
+                Company and Deloitte, and wrote <em>The Human and Machine
+                Company</em> (2026). This is the assessment she ran by hand
+                for enterprise clients, productized: same frameworks, same
+                rigor, minutes instead of six weeks.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
                 <div className="bg-white p-5 border border-light flex-1">
@@ -311,23 +289,7 @@ export default function Home() {
                 </div>
               </a>
 
-              <div className="mt-6 bg-white border border-light p-8">
-                <p className="text-tertiary text-xs font-semibold tracking-widest uppercase mb-4">
-                  What This Diagnostic Measures
-                </p>
-                <p className="text-sm text-foreground/70 leading-relaxed mb-4">
-                  AI adoption follows a predictable progression. Individuals
-                  experiment. Organizations attempt to govern. Only later do
-                  some redesign workflows and decision authority. Most
-                  enterprises are stalled between governance and redesign,
-                  accumulating activity without structural impact.
-                </p>
-                <p className="text-sm text-foreground/70 leading-relaxed">
-                  The diagnostic measures exactly where you are stalled,
-                  what structural barrier is holding you there, and what it
-                  is costing you in unrealized value.
-                </p>
-              </div>
+
             </div>
           </div>
         </div>
@@ -344,9 +306,8 @@ export default function Home() {
             <div className="h-px w-12 bg-accent" />
           </div>
           <p className="text-xl md:text-2xl text-secondary font-semibold max-w-3xl mx-auto leading-relaxed">
-            Built on frameworks developed across nearly 15 years of
-            enterprise advisory work spanning financial services, insurance,
-            healthcare, government, logistics, and manufacturing.
+            Fifteen years of enterprise advisory work, distilled into eight
+            minutes.
           </p>
           <div className="mt-10 grid grid-cols-2 md:grid-cols-4 gap-8 max-w-2xl mx-auto">
             <div>
@@ -356,21 +317,21 @@ export default function Home() {
               </div>
             </div>
             <div>
-              <div className="text-2xl font-bold text-navy">61</div>
+              <div className="text-2xl font-bold text-navy">22</div>
               <div className="text-xs text-tertiary mt-1">
-                Behavioral Questions
+                Adaptive Questions
               </div>
             </div>
             <div>
-              <div className="text-2xl font-bold text-navy">23</div>
+              <div className="text-2xl font-bold text-navy">8</div>
               <div className="text-xs text-tertiary mt-1">
-                Industries Calibrated
+                Minutes
               </div>
             </div>
             <div>
-              <div className="text-2xl font-bold text-navy">3</div>
+              <div className="text-2xl font-bold text-navy">$0</div>
               <div className="text-xs text-tertiary mt-1">
-                Composite Indices
+                Cost
               </div>
             </div>
           </div>
@@ -383,7 +344,7 @@ export default function Home() {
           <div className="text-center mb-16">
             <h2 className="text-2xl md:text-3xl mb-3">How It Works</h2>
             <p className="text-tertiary text-base">
-              Three steps. Twenty minutes. Board-level clarity.
+              Three steps. About eight minutes. Board-level clarity.
             </p>
           </div>
           <div className="grid md:grid-cols-3 gap-12">
@@ -395,9 +356,8 @@ export default function Home() {
                 Complete the Assessment
               </h3>
               <p className="text-foreground/70 text-sm leading-relaxed max-w-xs mx-auto">
-                Answer 61 behavioral questions across five dimensions.
-                While you respond, our AI researches your company using
-                public filings, news, and competitive intelligence.
+                Answer 22 questions that adapt to your stage while our
+                research engine reads your company&apos;s public record.
               </p>
             </div>
             <div className="text-center">
@@ -408,10 +368,8 @@ export default function Home() {
                 Receive Your Diagnosis
               </h3>
               <p className="text-foreground/70 text-sm leading-relaxed max-w-xs mx-auto">
-                Your diagnostic data merges with company-specific
-                intelligence to produce a structural analysis: stage
-                classification, composite indices, and economic
-                quantification.
+                Your answers merge with that research into a scored, staged,
+                dollar-quantified diagnosis.
               </p>
             </div>
             <div className="text-center">
@@ -422,10 +380,8 @@ export default function Home() {
                 Get Your Board Report
               </h3>
               <p className="text-foreground/70 text-sm leading-relaxed max-w-xs mx-auto">
-                Download a self-contained interactive briefing with
-                executive summary, vendor landscape analysis, competitive
-                positioning, and a 90-day action plan with named owners
-                by role.
+                Walk away with a board-ready interactive report and a 90-day
+                plan with named owners.
               </p>
             </div>
           </div>
@@ -437,7 +393,8 @@ export default function Home() {
         <div className="mx-auto max-w-6xl px-6">
           <div className="text-center mb-14">
             <h2 className="text-2xl md:text-3xl mb-3">
-              Why this is not another survey
+              Most assessments count your tools. This one reads your
+              organization.
             </h2>
           </div>
           <div className="grid md:grid-cols-2 gap-0 max-w-4xl mx-auto overflow-hidden border border-light">
@@ -454,7 +411,7 @@ export default function Home() {
                   "Cost $50K+ and take 6 weeks",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2.5">
-                    <span className="text-foreground/20 mt-0.5">&mdash;</span>
+                    <span className="text-foreground/20 mt-0.5">&middot;</span>
                     {item}
                   </li>
                 ))}
@@ -470,7 +427,7 @@ export default function Home() {
                   "Identifies structural barriers your team cannot see from inside",
                   "Quantifies unrealized value in dollar terms",
                   "Delivers a 90-day action plan with owners by role",
-                  "Complimentary, delivered in minutes, enriched with public intelligence",
+                  "Free, delivered in minutes",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2.5">
                     <svg className="w-4 h-4 text-white/40 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -494,9 +451,8 @@ export default function Home() {
           <div className="text-center mb-14">
             <h2 className="text-2xl md:text-3xl mb-3">What You Receive</h2>
             <p className="text-tertiary text-base max-w-xl mx-auto">
-              The same analytical framework RLK applies in six-figure
-              advisory engagements. Productized for leadership teams that
-              need clarity now.
+              The framework from RLK&apos;s six-figure advisory engagements,
+              free.
             </p>
           </div>
           <div className="max-w-lg mx-auto bg-white border border-light p-10 text-center">
@@ -509,14 +465,12 @@ export default function Home() {
             <p className="text-sm text-tertiary mb-8">No credit card. Email registration only.</p>
             <ul className="text-left text-sm text-foreground/80 space-y-3 mb-10">
               {[
-                "61-question behavioral diagnostic across 5 dimensions",
-                "Stage classification with confidence scoring",
-                "3 composite indices (Authority Friction, Decision Velocity, Economic Translation)",
-                "Dollar-denominated unrealized value quantification",
+                "22 adaptive questions across 5 dimensions",
+                "Your stage, scored and classified",
+                "Unrealized value, in dollars",
                 "Company-specific intelligence from public filings and news",
-                "AI vendor landscape analysis for your industry and use cases",
-                "Board-ready interactive report with executive summary",
-                "90-day action plan with owners by role",
+                "Vendor guidance for your industry",
+                "90-day action plan with named owners",
               ].map((item) => (
                 <li key={item} className="flex items-start gap-3">
                   <svg
@@ -561,9 +515,8 @@ export default function Home() {
                 RLK Consulting
               </div>
               <p className="text-sm leading-relaxed mb-4">
-                CIO Advisory. Helping CIOs, CTOs, and senior technology
-                leaders navigate digital transformation and translate
-                technology investment into measurable organizational value.
+                CIO advisory. Technology investment, translated into
+                measurable organizational value.
               </p>
               <p className="text-sm">
                 Founded by Ryan King. McKinsey &amp; Deloitte alum.

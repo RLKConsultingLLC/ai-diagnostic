@@ -13,11 +13,12 @@ import type {
 import type { CompanyResearchProfile } from '@/types/research';
 import {
   SECTION_PROMPTS,
-  SECTION_TITLES,
   SECTION_ORDER,
+  sectionTitlesForTrack,
+  trackOf,
 } from '@/lib/ai/prompts';
 import { deduplicateReport } from '@/lib/ai/postProcess';
-import { stripEmDash, NO_EM_DASH_DIRECTIVE } from '@/lib/text/strip-em-dash';
+import { stripEmDash, scrubSemicolons, NO_EM_DASH_DIRECTIVE } from '@/lib/text/strip-em-dash';
 
 // ---------------------------------------------------------------------------
 // Client singleton
@@ -45,11 +46,44 @@ const MAX_TOKENS = 2048;
 // Generate a single report section
 // ---------------------------------------------------------------------------
 
+// Phrases that must never appear in a report. If a generated section slips,
+// it is regenerated (up to twice) with a pointed correction naming what it
+// did wrong, then we ship the best we have (the deterministic scrubbers
+// still run regardless). "leverage" is banned except as the hyphenated
+// adjective ("highest-leverage"), which our own data block uses.
+const BANNED_PHRASE_RE =
+  /\bnot just\b|\bhonest(?:ly)?\b|\bjourney\b|\bdelve\b|\brobust\b|\bseamless(?:ly)?\b|\bholistic\b|\becosystems?\b|\bsynerg\w*\b|\bbest-in-class\b|\bunpack\b|\bdeep dive\b|(?<!-)\bleverag(?:e|ing|ed)\b|\bin short\b|\bin summary\b|\bin conclusion\b|\bat the end of the day\b|\blandscapes?\b|\btestament\b|\bcornerstone\b|\btapestry\b|\bbeacon\b|\bcrucial(?:ly)?\b|\bvital(?:ly)?\b|\bpivotal\b|\bboasts?\b|\bunderscore(?:s|d)?\b|\bgame-chang\w*\b|\brevolutioniz\w*\b|\bparadigm\b|\bworth noting\b|\bimportant to note\b|\bkeep in mind\b|\bnotably\b|\bimportantly\b|\binterestingly\b|\bhere's the thing\b|\bmoreover\b|\bfurthermore\b|\badditionally\b|\bas we've seen\b|\bas mentioned earlier\b|\bin today's\b|\bin an era\b|\bserves as\b|\bstands as\b|\bplays a \w+ role\b|\bnavigat(?:e|ing|es)\b(?!\s+(?:to|back|away)\b)|\bquiet part\b|\blet that sink in\b|\bsit with that\b|\bread that twice\b|\bquietly (?:build|dominat|transform|reshap|becom|revolution)\w*\b|\bstark reminder\b|\bcannot be overstated\b|\btreasure trove\b|\bwatershed moment\b|\bdouble-edged sword\b|\bpaving the way\b|\busher(?:s|ing)? in\b|\bever-evolving\b|\bfast-paced world\b|\bdigital age\b|\bactionable insights?\b|\bmyriad\b|\bplethora\b|\bmultifaceted\b|\brealms?\b|\bsymphony\b|\binterplay\b|\bintricac\w+\b|\bmeticulous\w*\b|\bgroundbreaking\b|\btransformative\b|\bcutting-edge\b|\bstate-of-the-art\b|\bunwavering\b|\bfoster(?:s|ing|ed)?\s+(?:an?|the|collaboration|innovation|growth|trust|culture|relationships?|engagement|communication|environment|sense|creativity|loyalty)\b|\bgarner\w*\b|\bshowcas\w+\b|\bspearhead\w*\b|\bbolster\w*\b|\bstreamlin\w+\b|\bempower\w*\b|\bharness(?:es|ing|ed)?\b|\bunleash\w*\b|\bembark\w*\b|\butiliz\w+\b|\bonly time will tell\b|\bremains to be seen\b|\bone thing is clear\b|\bwhile challenges remain\b|\byou're not alone\b|\bexperts (?:argue|say|note|agree|suggest)\b|\bindustry reports\b|\bobservers (?:have |)not\w*\b|\bpicture this\b|\bimagine a world\b|\bat its core\b|\bnestled\b|\bin the heart of\b|\ba whopping\b|\bhere's the kicker\b|\breceipts\b(?!\s+(?:to|for|from|in|on|attached|folder)\b)|\b(?:programme|colour|colours|labour|favour|favours|honour|honours|behaviour|behaviours|centre|centres|licence|licences|defence|defences|offence|offences|judgement|judgements|whilst|amongst|grey|cheque|maths|organis\w+|realis\w+|recognis\w+|summaris\w+|standardis\w+|amortis\w+|prioritis\w+|optimis\w+|customis\w+|apologis\w+|analyse|analysed|analysing|practise|practised|cancelled|travelled|modelling|labelling|fulfil|instalment|enrolment|skilful)\b|\bmore than ever before\b|\bwhich is to say\b|\bthat is to say\b|\bput differently\b|\bwhat no one(?: else)? is talking about\b|\bwhat nobody(?:'s| is) (?:talking about|saying)\b|\bcircling back\b|\bas we've established\b|,\s(?:highlighting|underscoring|emphasizing|showcasing|cementing|solidifying|signaling)\b|\bthe whole (?:ask|game|point|ballgame)\b|,\s*which (?:is (?:the whole|exactly why|what)\b|raises\b)|\b(?:and|but) the \w+ just changed\b|\barithmetic\b|\bdearest\b|\bper cent\b|\bfortnight\b|\blearnt\b|\bspelt\b|\bread (?:the|that|this)(?: (?!(?:and|then|or|but)\b)[\w-]+){0,5} again\b|\blook at(?: (?!(?:and|then|or|but)\b)[\w-]+){0,6} again\b|\bnow look at\b|\bbefore you finish your coffee\b|\bback of an? envelope\b|\bthe uncomfortable (?:one|part|truth|bit)\b|\bthe part that surprises\b|\bnobody (?:uses|tells you|talks about)\b|\bhas not tried\b|\bhappens to be true\b|\b(?:stated|printed|out)\b[^.]{0,12}\bin the open\b|\bthe entire opportunity\b|\bnot a scandal\b|\bnot generosity\b|\bnothing is hidden\b|\band you are on one of them\b|\bwould rather be having\b|\b(?:to|worth) sit(?:ting)? with(?=$|[.,;:!?)]|\s+(?:that|this|it|those|these|for a|the (?:numbers?|figures?|facts?|idea|gap|results?|math|data|findings?|answer|question))\b)|\b\d+ days from now\b|\bbuilt for (?:that|this) world\b|\bwill never be the same\b/i;
+
+// Consecutive sentences opening with the same word read as machine rhythm.
+// Conservative detector: prose sentences only, articles excluded, both
+// sentences must be substantial. Returns the repeated word or null.
+function findAnaphora(text: string): string | null {
+  const body = text
+    .split('\n')
+    .filter((l) => !/^\s*(#|[-*]\s|\d+\.\s|\|)/.test(l))
+    .join(' ');
+  const sentences = body
+    .split(/(?<=[.!?])\s+/)
+    .map((x) => x.trim())
+    .filter((x) => x.split(/\s+/).length > 3);
+  const SKIP = new Set(['the', 'a', 'an', 'this', 'it']);
+  for (let i = 1; i < sentences.length; i++) {
+    const w1 = sentences[i - 1].split(/\s+/)[0]?.replace(/[^A-Za-z']/g, '').toLowerCase();
+    const w2 = sentences[i].split(/\s+/)[0]?.replace(/[^A-Za-z']/g, '').toLowerCase();
+    if (w1 && w1.length > 1 && w1 === w2 && !SKIP.has(w1)) return w1;
+  }
+  return null;
+}
+
+const MAX_STYLE_RETRIES = 2;
+
 export async function generateReportSection(
   sectionSlug: string,
   result: DiagnosticResult,
   research?: CompanyResearchProfile,
-  priorContext?: string
+  priorContext?: string,
+  attempt = 0,
+  lastViolation?: string
 ): Promise<string> {
   const promptFn = SECTION_PROMPTS[sectionSlug];
   if (!promptFn) {
@@ -59,9 +93,12 @@ export async function generateReportSection(
   }
 
   const { system, user } = promptFn(result, research);
-  const fullUser = priorContext
+  const retryNote = lastViolation
+    ? `\n\nYOUR PREVIOUS DRAFT WAS REJECTED: ${lastViolation}. Rewrite the section in full and follow every style rule exactly. Plain words, direct statements, no corporate vocabulary.`
+    : '';
+  const fullUser = (priorContext
     ? `PRIOR SECTIONS CONTEXT (reference these findings where relevant, do not repeat them verbatim):\n${priorContext}\n\n---\n\n${user}`
-    : user;
+    : user) + retryNote;
   const client = getClient();
 
   // Always inject the anti-em-dash directive into every system prompt.
@@ -87,9 +124,60 @@ export async function generateReportSection(
     );
   }
 
-  // Final defense: strip every dash-like character, no matter what the
-  // system prompt told the model. This is the runtime guarantee.
-  return stripEmDash(text);
+  // Style backstop: banned phrases and anaphora each trigger a full
+  // regeneration with a correction naming the violation, up to twice.
+  if (attempt < MAX_STYLE_RETRIES) {
+    const found = text.match(BANNED_PHRASE_RE);
+    const repeated = found ? null : findAnaphora(text);
+    if (found || repeated) {
+      const violation = found
+        ? `it contained the banned wording "${found[0]}"`
+        : `two consecutive sentences both begin with "${repeated}"`;
+      console.warn(`[Report] Section "${sectionSlug}" rejected (attempt ${attempt + 1}): ${violation}`);
+      return generateReportSection(sectionSlug, result, research, priorContext, attempt + 1, violation);
+    }
+  }
+
+  // Converging final pass: if violations survive full regeneration, a
+  // surgical edit rewrites only the offending words. Unlike regeneration,
+  // this cannot introduce new content, so it converges.
+  const polished = await patchStyleViolations(text, sectionSlug);
+
+  // Final defense: deterministic scrubbers, no matter what the model did.
+  return scrubSemicolons(stripEmDash(polished));
+}
+
+// Surgical style patcher. Reproduces the text verbatim except for the
+// minimal edits needed to clear the named violations. Two passes max.
+async function patchStyleViolations(text: string, sectionSlug: string): Promise<string> {
+  let current = text;
+  for (let pass = 0; pass < 2; pass++) {
+    const found = current.match(BANNED_PHRASE_RE);
+    const repeated = found ? null : findAnaphora(current);
+    if (!found && !repeated) return current;
+
+    const violation = found
+      ? `the banned wording "${found[0]}"`
+      : `two consecutive sentences beginning with the same word ("${repeated}")`;
+    console.warn(`[Report] Section "${sectionSlug}" patch pass ${pass + 1}: ${violation}`);
+
+    const client = getClient();
+    const response = await client.messages.create({
+      model: MODEL,
+      max_tokens: MAX_TOKENS,
+      system: `You are a surgical line editor. Reproduce the text EXACTLY as given, changing only the minimal words required to fix the named problem. Keep every fact, number, heading, and markdown structure identical. Return only the corrected text.\n\n${NO_EM_DASH_DIRECTIVE}`,
+      messages: [{
+        role: 'user',
+        content: `Fix exactly one problem in this text: it contains ${violation}. Rewrite the smallest possible number of words to remove it. Change nothing else.\n\n${current}`,
+      }],
+    });
+    const patched = response.content
+      .filter((block): block is Anthropic.TextBlock => block.type === 'text')
+      .map((block) => block.text)
+      .join('\n\n');
+    if (patched) current = patched;
+  }
+  return current;
 }
 
 // ---------------------------------------------------------------------------
@@ -101,10 +189,11 @@ export async function generateFullReport(
   research?: CompanyResearchProfile
 ): Promise<GeneratedReport> {
   // Generate all sections in parallel. single wave for speed
+  const titles = sectionTitlesForTrack(trackOf(result));
   const allPromises: Promise<ReportSection>[] = SECTION_ORDER.map(
     async (slug) => {
       const content = await generateReportSection(slug, result, research);
-      return { title: SECTION_TITLES[slug], slug, content };
+      return { title: titles[slug], slug, content };
     }
   );
 

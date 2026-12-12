@@ -3,6 +3,7 @@
 // =============================================================================
 
 import type {
+  AssessmentTrack,
   DiagnosticResult,
   CompanyProfile,
   DimensionScore,
@@ -11,7 +12,51 @@ import type {
   EconomicEstimate,
 } from '@/types/diagnostic';
 import type { CompanyResearchProfile } from '@/types/research';
-import { DIAGNOSTIC_QUESTIONS } from '@/lib/diagnostic/questions';
+import { QUESTION_BY_ID, isDontKnowResponse } from '@/lib/diagnostic/questions-index';
+import { REPORT_BENCHMARKS } from '@/lib/diagnostic/benchmarks';
+import { INDUSTRY_BENCHMARKS } from '@/lib/diagnostic/scoring';
+
+// ---------------------------------------------------------------------------
+// Track helpers. readiness sessions get a report about starting well;
+// performance sessions get a report about capturing more.
+// ---------------------------------------------------------------------------
+
+export function trackOf(result: DiagnosticResult): AssessmentTrack {
+  return result.track ?? 'performance';
+}
+
+const SECTION_HEADINGS: Record<AssessmentTrack, Record<string, string>> = {
+  performance: {
+    'executive-summary': 'Current State of AI',
+    'ai-posture-diagnosis': 'AI Posture Diagnosis',
+    'structural-constraints': 'Structural Constraints',
+    'financial-impact': 'Financial Impact',
+    'pnl-business-case': 'The Business Case',
+    'competitive-positioning': 'Competitive Positioning',
+    'security-governance-risk': 'Security & Governance Risk',
+    'vendor-landscape': 'Vendor Market Analysis',
+    '90-day-action-plan': '90-Day Action Plan',
+  },
+  readiness: {
+    'executive-summary': 'Where You Start',
+    'ai-posture-diagnosis': 'Where You Stand Today',
+    'structural-constraints': 'What Will Get in the Way',
+    'financial-impact': 'The Economic Opportunity',
+    'pnl-business-case': 'The Business Case',
+    'competitive-positioning': 'The Cost of Waiting',
+    'security-governance-risk': 'Guardrails Before You Start',
+    'vendor-landscape': 'Your First Stack',
+    '90-day-action-plan': 'Your First 90 Days',
+  },
+};
+
+export function sectionHeading(slug: string, track: AssessmentTrack): string {
+  return SECTION_HEADINGS[track][slug] ?? SECTION_HEADINGS.performance[slug] ?? slug;
+}
+
+export function sectionTitlesForTrack(track: AssessmentTrack): Record<string, string> {
+  return SECTION_HEADINGS[track];
+}
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -27,7 +72,16 @@ Rules you must follow in every response:
 - Write in markdown with headers. Do not use bullet-point walls. use short, punchy paragraphs.
 - Tone: authoritative, direct, peer-level. No jargon. No filler.
 - Never use em dashes or double dashes. Use commas, periods, or colons instead.
-- NEVER cite a named report, study, or white paper unless it appears in the COMPANY INTELLIGENCE data block. If no company-specific research data is provided, do not fabricate citations. You may reference industry patterns without attribution.
+- Open every section with two or three short sentences in plain language that a leader with no AI background instantly understands. State the finding first, then go deep. A reader who stops after the first three sentences of each section should still walk away with the whole picture.
+- Open every H3 subsection with the verdict in one short sentence. Description follows judgment, never the reverse.
+- Keep sentences short. If a sentence runs past 25 words, split it or cut it. If a paragraph runs past 4 sentences, it is two paragraphs or it is too long.
+- Never restate a number the reader just saw unless you attach a judgment to it. Word budgets are hard caps: coming in under budget is better than filling it.
+- Explain any technical term in plain words the first time it appears. If a sentence would survive on a vendor's website, rewrite it.
+- Never use the words "honest" or "honestly." Never write the construction "this is not X, it is Y" or "not just X." Vary sentence openers; never start consecutive paragraphs with the same word.
+- Never end a sentence with a grading clause: ", which is the whole point," ", which is exactly why...," ", which raises the question...". Never use "the whole ask," "the whole game," or "the whole point" as intensifiers. End the sentence at the fact, or give the comment its own sentence that adds new content.
+- No movie-trailer drama: no dramatic-pivot lines ("And the buyer just changed," "Everything changed," "X will never be the same"), no epic-stakes closers ("built for that world"), no cinematic doom phrasing. Drama lives in the fact, never the phrasing. Write what a practitioner would say at the whiteboard.
+- NEVER cite a named report, study, or white paper unless it appears in the COMPANY INTELLIGENCE data block or the MARKET BENCHMARKS block. Cite MARKET BENCHMARKS facts with the exact attribution given there. Do not fabricate citations. You may reference industry patterns without attribution.
+- Use one or two MARKET BENCHMARKS facts per section where they sharpen the point. Do not stack more than two in a section.
 - When referencing competitor activity, ONLY use competitors and activities from the COMPANY INTELLIGENCE data. If no competitor data is available, discuss industry-level competitive dynamics without naming specific competitors.`;
 
 function formatCurrency(value: number): string {
@@ -179,11 +233,121 @@ function serializeResponseQuality(result: DiagnosticResult): string {
   return sections.join('\n');
 }
 
+function serializeTrackContext(result: DiagnosticResult): string {
+  const track = trackOf(result);
+  const maturity = result.companyProfile.aiMaturity;
+
+  if (track === 'readiness') {
+    return `ASSESSMENT TRACK: READINESS (self-reported AI status: ${maturity ?? 'not stated'})
+This organization has not started with AI, or is only informally exploring. The five dimension scores measure the organizational traits that predict AI success BEFORE any AI exists: how the company adopts anything new, who can say yes, whether it knows its own workflows, how fast it decides, and whether it knows its numbers.
+DIRECTIVES (these override any framing elsewhere in this prompt that assumes an active AI program):
+- Never scold the company for absent AI programs, pilots, tools, or metrics. Absence is their starting point, and they told us so up front.
+- Never invent AI initiatives, tools, or vendor relationships they do not have.
+- Frame every finding as starting position and every recommendation as the opening moves of a program: what to do first, what to fix before spending, what advantage they can press.
+- Treat strong readiness scores as a genuine edge: organizations that decide fast and know their numbers capture AI value faster when they start.
+- The reader may have zero AI vocabulary. Plain words throughout.`;
+  }
+
+  return `ASSESSMENT TRACK: PERFORMANCE (self-reported AI status: ${maturity ?? 'not stated'})
+This organization has active AI work. Scores measure how well the organization converts AI activity into operational and financial results.`;
+}
+
+function serializeVisibilityGap(result: DiagnosticResult): string {
+  const gap = result.visibilityGap;
+  if (!gap || gap.total === 0) return '';
+
+  const dimLines = Object.entries(gap.byDimension)
+    .map(([dim, count]) => `  - ${formatDimensionLabel(dim)}: ${count} answered "I don't know"`)
+    .join('\n');
+
+  return `VISIBILITY GAP: ${gap.total} of ${result.responses.length} questions answered "I don't know"
+${dimLines}
+DIRECTIVES:
+- These answers are excluded from all scores. Never describe them as low scores or failures.
+- Treat them as a finding about organizational visibility: leadership cannot currently see these parts of the operation. Name the pattern plainly in the report.
+- Where a dimension carries 2 or more of these, make "measure this first" part of the recommendation for that dimension. What leadership cannot see, it cannot manage.`;
+}
+
+function serializeRespondentAnswers(result: DiagnosticResult): string {
+  // The respondent's actual words, grouped by dimension. This is what turns
+  // a generic narrative into one that could only be about this company.
+  const byDim = new Map<string, string[]>();
+  for (const r of result.responses) {
+    const q = QUESTION_BY_ID.get(r.questionId);
+    if (!q) continue;
+    const dontKnow = isDontKnowResponse(r.questionId, r.selectedOptionIndex);
+    const answer = dontKnow
+      ? '[COULD NOT ANSWER: "I don\'t know. Nobody has ever measured or asked."]'
+      : `"${q.options[r.selectedOptionIndex]?.text ?? ''}" (${r.score}/5)`;
+    const line = `  - Asked: ${q.text} They answered: ${answer}`;
+    const list = byDim.get(q.dimension) ?? [];
+    list.push(line);
+    byDim.set(q.dimension, list);
+  }
+
+  const blocks = [...byDim.entries()].map(
+    ([dim, lines]) => `${formatDimensionLabel(dim)}:\n${lines.join('\n')}`
+  );
+
+  return `WHAT THE RESPONDENT ACTUALLY TOLD US (their exact selected answers):
+${blocks.join('\n')}
+DIRECTIVES:
+- Ground the narrative in these answers. Where an answer sharpens a finding, paraphrase it back plainly: "You told us budgets wait for next year." That specificity is what makes this report theirs.
+- Never use more than one quoted or paraphrased answer per paragraph, and never invent an answer they did not give.
+- Answers marked COULD NOT ANSWER are visibility gaps. Reference them as things leadership cannot currently see, never as poor performance.`;
+}
+
+function serializeMarketBenchmarks(): string {
+  const groups = REPORT_BENCHMARKS.map((g) => {
+    const facts = g.facts.map((f) => `- ${f.stat} (${f.source})`).join('\n');
+    return `${g.theme}:\n${facts}`;
+  });
+  return `MARKET BENCHMARKS (verified July 2026, cite with the attributions shown):
+${groups.join('\n')}`;
+}
+
+function serializeArchetype(result: DiagnosticResult): string {
+  const a = result.archetype;
+  if (!a) return '';
+  return `ORGANIZATIONAL ARCHETYPE: "${a.name}"
+- Identity: ${a.line}
+- Pattern: ${a.description}
+DIRECTIVE: Use the archetype name once in the executive summary and once more where it sharpens a point. It is the phrase the reader should remember. Do not overuse it.`;
+}
+
+function serializeFixFirst(result: DiagnosticResult): string {
+  const top = result.sensitivityAnalysis?.topImpactQuestions?.find(
+    (i) => (i.annualValueDelta ?? 0) > 0
+  );
+  if (!top) return '';
+  const q = QUESTION_BY_ID.get(top.questionId);
+  return `HIGHEST-LEVERAGE FIX (computed, not estimated by you):
+- Question: "${q?.text ?? top.questionId}" (${formatDimensionLabel(top.dimension)})
+- Moving this one answer a single step shifts an estimated ${formatCurrency(top.annualValueDelta!)} per year from unrealized to captured value.
+DIRECTIVE: State this figure plainly in the executive summary and make this fix the opening move of the action plan. Attribute it to the diagnostic's economic model.`;
+}
+
+function serializeIndustryComparison(result: DiagnosticResult): string {
+  const bench = INDUSTRY_BENCHMARKS[result.companyProfile.industry];
+  if (!bench) return '';
+  return `INDUSTRY COMPARISON (modeled from published industry research):
+- ${bench.label} modeled average: ${bench.avgScore}/100. Top quartile: ${bench.topQuartile}/100. This organization: ${result.overallScore}/100.
+DIRECTIVE: Reference this comparison once, early, and describe it as modeled from published research, never as proprietary survey data.`;
+}
+
 function buildDiagnosticDataBlock(result: DiagnosticResult, research?: CompanyResearchProfile): string {
   let block = `
+${serializeTrackContext(result)}
+
 ${serializeCompanyContext(result.companyProfile)}
 
 OVERALL SCORE: ${result.overallScore}/100
+
+${serializeArchetype(result)}
+
+${serializeIndustryComparison(result)}
+
+${serializeFixFirst(result)}
 
 ${serializeDimensionScores(result.dimensionScores)}
 
@@ -191,7 +355,16 @@ ${serializeCompositeIndices(result.compositeIndices)}
 
 ${serializeStageClassification(result.stageClassification)}
 
-${serializeEconomicEstimate(result.economicEstimate)}`;
+${serializeEconomicEstimate(result.economicEstimate)}
+
+${serializeRespondentAnswers(result)}
+
+${serializeMarketBenchmarks()}`;
+
+  const visibilityBlock = serializeVisibilityGap(result);
+  if (visibilityBlock) {
+    block += `\n\n${visibilityBlock}`;
+  }
 
   const qualityBlock = serializeResponseQuality(result);
   if (qualityBlock) {
@@ -355,7 +528,7 @@ export function executiveSummaryPrompt(result: DiagnosticResult, research?: Comp
 
   return {
     system: SYSTEM_MESSAGE,
-    user: `Write a 400-word Executive Summary for the board of ${result.companyProfile.companyName}.
+    user: `Write a 300-word Executive Summary for the board of ${result.companyProfile.companyName}.
 
 This is the opening section of an AI Maturity diagnostic report. It must accomplish these things in exactly this order:
 1. State the organization's AI maturity stage and what that means in plain language (one sentence).
@@ -372,8 +545,8 @@ DIAGNOSTIC DATA:
 ${buildDiagnosticDataBlock(result, research)}
 
 OUTPUT FORMAT:
-- Markdown with a single H2 header: ## Current State of AI at ${result.companyProfile.companyName}
-- 400 words maximum. Every sentence must carry weight.
+- Markdown with a single H2 header: ## ${sectionHeading('executive-summary', trackOf(result))} at ${result.companyProfile.companyName}
+- 300 words maximum. Every sentence must carry weight.
 - No bullet points in this section. Flowing paragraphs only.
 - The peer gap paragraph must use specific dimension names and scores.
 - The final paragraph must be the RLK CTA. natural and authoritative, not salesy.`,
@@ -400,10 +573,10 @@ DIAGNOSTIC DATA:
 ${buildDiagnosticDataBlock(result, research)}
 
 OUTPUT FORMAT:
-- Markdown starting with H2: ## AI Posture Diagnosis
+- Markdown starting with H2: ## ${sectionHeading('ai-posture-diagnosis', trackOf(result))}
 - Use H3 subheaders for each dimension (e.g., ### Adoption Behavior)
-- 500-700 words total
-- Each dimension subsection: 2-3 paragraphs
+- 400-500 words total
+- Each dimension subsection: 1-2 tight paragraphs
 - Close with a synthesis paragraph that identifies the dominant pattern across all five dimensions
 - Use specific scores. Do not round or approximate. use the exact numbers provided.`,
   };
@@ -441,9 +614,9 @@ DIAGNOSTIC DATA:
 ${buildDiagnosticDataBlock(result, research)}
 
 OUTPUT FORMAT:
-- Markdown starting with H2: ## Structural Constraints
+- Markdown starting with H2: ## ${sectionHeading('structural-constraints', trackOf(result))}
 - Use H3 subheaders for each focus area
-- 400-600 words total
+- 300-450 words total
 - Conclude with a paragraph identifying the single highest-leverage structural change the organization could make.`,
   };
 }
@@ -478,9 +651,9 @@ DIAGNOSTIC DATA:
 ${buildDiagnosticDataBlock(result, research)}
 
 OUTPUT FORMAT:
-- Markdown starting with H2: ## Financial Impact
+- Markdown starting with H2: ## ${sectionHeading('financial-impact', trackOf(result))}
 - Use H3 subheaders for each financial narrative
-- 400-600 words total
+- 300-450 words total
 - Include at least one comparison to the industry benchmark
 - End with a single sentence that quantifies the quarterly cost of delay.`,
   };
@@ -527,9 +700,9 @@ DIAGNOSTIC DATA:
 ${buildDiagnosticDataBlock(result, research)}
 
 OUTPUT FORMAT:
-- Markdown starting with H2: ## The Business Case
+- Markdown starting with H2: ## ${sectionHeading('pnl-business-case', trackOf(result))}
 - Use H3 subheaders for each P&L category
-- 400-600 words total
+- 350-450 words total
 - Every paragraph must contain at least one specific dollar figure or percentage tied to their data
 - End with a one-sentence summary of total P&L impact range over 24 months.`,
   };
@@ -559,9 +732,9 @@ DIAGNOSTIC DATA:
 ${buildDiagnosticDataBlock(result, research)}
 
 OUTPUT FORMAT:
-- Markdown starting with H2: ## Competitive Positioning
+- Markdown starting with H2: ## ${sectionHeading('competitive-positioning', trackOf(result))}
 - Use H3 subheaders for each analysis area
-- 400-500 words total
+- 300-400 words total
 - Must include at least one specific reference to what leading organizations in their industry are doing differently
 - End with a clear verdict: ahead, at pace, or behind. and by how much.`,
   };
@@ -603,21 +776,26 @@ DIAGNOSTIC DATA:
 ${buildDiagnosticDataBlock(result, research)}
 
 OUTPUT FORMAT:
-- Markdown starting with H2: ## Security & Governance Risk
+- Markdown starting with H2: ## ${sectionHeading('security-governance-risk', trackOf(result))}
 - Use H3 subheaders for each risk domain
-- 400-600 words total
+- 300-450 words total
 - Rate each risk domain as Critical / High / Moderate / Low based on the data
 - End with the single most urgent governance action the board should take.`,
   };
 }
 
 // ---------------------------------------------------------------------------
-// 7. Vendor Landscape Analysis
+// 7. Vendor Market Analysis
 // ---------------------------------------------------------------------------
 
 export function vendorLandscapePrompt(result: DiagnosticResult, research?: CompanyResearchProfile): PromptTemplate {
   const profile = result.companyProfile;
-  const useCases = profile.primaryAIUseCases.join(', ');
+  const useCases =
+    profile.primaryAIUseCases?.length > 0
+      ? profile.primaryAIUseCases.join(', ')
+      : trackOf(result) === 'readiness'
+      ? 'none yet. Recommend the starter stack a company like this should buy first, in plain language, with the reasoning.'
+      : 'not specified';
 
   const vendorDataBlock = research?.vendorAnalysis
     ? `
@@ -630,7 +808,7 @@ VENDOR INTELLIGENCE (from research):
     : '\nNo vendor-specific research data available. Base your analysis on the company profile, industry, and stated use cases.';
 
   return {
-    system: `You are a Gartner-level technology analyst who has spent 15 years evaluating AI/ML vendor ecosystems, negotiating enterprise contracts, and advising Fortune 500 procurement teams. You have deep knowledge of vendor pricing models, lock-in mechanisms, capability roadmaps, and competitive dynamics. You call out vendor BS when you see it and give procurement teams the intelligence they need to negotiate from strength.
+    system: `You are a Gartner-level technology analyst who has spent 15 years evaluating AI/ML vendor markets, negotiating enterprise contracts, and advising Fortune 500 procurement teams. You have deep knowledge of vendor pricing models, lock-in mechanisms, capability roadmaps, and competitive dynamics. You call out vendor BS when you see it and give procurement teams the intelligence they need to negotiate from strength.
 
 Rules:
 - Do not use the word "journey."
@@ -638,9 +816,9 @@ Rules:
 - Name specific vendors and products. Generic "consider a vendor" advice is worthless.
 - Never use em dashes or double dashes. Use commas, periods, or colons.
 - Tone: authoritative, direct, peer-level. You are advising the CTO and CFO together.`,
-    user: `Write the Vendor Landscape Analysis section for ${profile.companyName}.
+    user: `Write the Vendor Market Analysis section for ${profile.companyName}.
 
-This section gives the board a clear picture of the AI vendor ecosystem relevant to their business and tells them exactly where to spend, where to build internally, and where to partner.
+This section gives the board a clear picture of the AI vendor market relevant to their business and tells them exactly where to spend, where to build internally, and where to partner.
 
 COMPANY CONTEXT:
 - Industry: ${formatIndustryLabel(profile.industry)}
@@ -663,7 +841,7 @@ Analysis framework:
    - Lock-in risk (which vendors make it hardest to switch, and the switching cost)
    - Pricing trajectory (which vendors are raising prices fastest, which are in a price war)
    - Capability gaps (where vendor promises outrun delivery)
-   - Concentration risk (over-dependence on a single vendor ecosystem)
+   - Concentration risk (over-dependence on a single vendor's stack)
    - Regulatory/compliance risk (which vendors have the weakest data governance)
 
 4. Negotiation Intelligence: Provide 2-3 specific procurement tactics for the vendor relationships that matter most to this company.
@@ -672,9 +850,9 @@ DIAGNOSTIC DATA:
 ${buildDiagnosticDataBlock(result, research)}
 
 OUTPUT FORMAT:
-- Markdown starting with H2: ## Vendor Landscape Analysis
+- Markdown starting with H2: ## ${sectionHeading('vendor-landscape', trackOf(result))}
 - Use H3 subheaders for each analysis area
-- 500-700 words total
+- 400-550 words total
 - Name at least 5 specific vendors with concrete assessments
 - Focus on actionable, specific vendor assessments rather than generic recommendations.`,
   };
@@ -692,23 +870,29 @@ export function ninetyDayActionPlanPrompt(result: DiagnosticResult, research?: C
   const secondWeakest = sortedDimensions[1];
   const strongestDimension = sortedDimensions[sortedDimensions.length - 1];
 
+  // Real answers only: a don't-know response is a visibility gap, handled by
+  // its own directive block, and must not masquerade as a lowest score.
+  const answered = result.responses.filter(
+    (r) => !isDontKnowResponse(r.questionId, r.selectedOptionIndex)
+  );
+
   // Find the 5 lowest-scoring individual questions for hyper-specific action items
-  const lowestQuestions = [...result.responses]
+  const lowestQuestions = [...answered]
     .sort((a, b) => a.score - b.score)
     .slice(0, 5)
     .map((r) => {
-      const q = DIAGNOSTIC_QUESTIONS.find((dq) => dq.id === r.questionId);
+      const q = QUESTION_BY_ID.get(r.questionId);
       return q ? `- ${r.questionId} (score ${r.score}/5): "${q.text}" [${formatDimensionLabel(q.dimension)}]` : '';
     })
     .filter(Boolean)
     .join('\n');
 
   // Find highest-scoring questions to identify strengths to leverage
-  const highestQuestions = [...result.responses]
+  const highestQuestions = [...answered]
     .sort((a, b) => b.score - a.score)
     .slice(0, 3)
     .map((r) => {
-      const q = DIAGNOSTIC_QUESTIONS.find((dq) => dq.id === r.questionId);
+      const q = QUESTION_BY_ID.get(r.questionId);
       return q ? `- ${r.questionId} (score ${r.score}/5): "${q.text}" [${formatDimensionLabel(q.dimension)}]` : '';
     })
     .filter(Boolean)
@@ -785,10 +969,10 @@ DIAGNOSTIC DATA:
 ${buildDiagnosticDataBlock(result, research)}
 
 OUTPUT FORMAT:
-- Markdown starting with H2: ## 90-Day Action Plan
+- Markdown starting with H2: ## ${sectionHeading('90-day-action-plan', trackOf(result))}
 - Number each action (### Action 1: [Title], ### Action 2: [Title], etc.)
 - Within each action, use bold labels: **Owner:**, **Timeframe:**, **Expected Outcome:**, **Addresses:**, **${ind} Context:**
-- 700-900 words total
+- 600-750 words total
 - Close with a single paragraph on how to track progress and when to reassess, referencing their specific composite index scores as leading indicators.`,
   };
 }
@@ -820,7 +1004,7 @@ export const SECTION_TITLES: Record<string, string> = {
   'pnl-business-case': 'P&L Business Case',
   'competitive-positioning': 'Competitive Positioning',
   'security-governance-risk': 'Security & Governance Risk',
-  'vendor-landscape': 'Vendor Landscape Analysis',
+  'vendor-landscape': 'Vendor Market Analysis',
 };
 
 export const SECTION_ORDER: string[] = [

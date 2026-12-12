@@ -9,9 +9,11 @@ import type {
   DiagnosticQuestion,
   AssessmentResponse,
   Dimension,
+  AIMaturity,
 } from "@/types/diagnostic";
 import IndustrySelector from "./components/IndustrySelector";
 import { validateCompanyProfile } from "@/lib/validation/intake";
+import { MATURITY_QUESTION } from "@/lib/diagnostic/readiness-questions";
 
 // ---------------------------------------------------------------------------
 // Static Data
@@ -40,6 +42,26 @@ const REGULATORY_OPTIONS: {
   { value: "moderate", label: "Moderate" },
   { value: "high", label: "High" },
   { value: "very_high", label: "Very High" },
+];
+
+// Ranges keep intake fast. Each maps to a midpoint the scoring and economic
+// models consume, so nobody has to go look up an exact number to get started.
+const REVENUE_RANGES: { label: string; value: number }[] = [
+  { label: "Under $10M", value: 5_000_000 },
+  { label: "$10M to $50M", value: 25_000_000 },
+  { label: "$50M to $250M", value: 125_000_000 },
+  { label: "$250M to $1B", value: 500_000_000 },
+  { label: "$1B to $10B", value: 3_000_000_000 },
+  { label: "Over $10B", value: 20_000_000_000 },
+];
+
+const EMPLOYEE_RANGES: { label: string; value: number }[] = [
+  { label: "1 to 50", value: 25 },
+  { label: "51 to 250", value: 150 },
+  { label: "251 to 1,000", value: 600 },
+  { label: "1,001 to 5,000", value: 2500 },
+  { label: "5,001 to 25,000", value: 12000 },
+  { label: "Over 25,000", value: 50000 },
 ];
 
 const DIMENSION_ORDER: Dimension[] = [
@@ -96,7 +118,7 @@ const RESEARCH_STATUS_MESSAGES = [
 // Types
 // ---------------------------------------------------------------------------
 
-type Step = "intake" | "questions" | "dimension_transition" | "review";
+type Step = "maturity" | "intake" | "questions" | "dimension_transition" | "review";
 
 interface DimensionGroup {
   dimension: Dimension;
@@ -111,7 +133,7 @@ export default function AssessmentPage() {
   const router = useRouter();
 
   // -- Navigation state
-  const [step, setStep] = useState<Step>("intake");
+  const [step, setStep] = useState<Step>("maturity");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -145,6 +167,9 @@ export default function AssessmentPage() {
   );
   const [researchComplete, setResearchComplete] = useState(false);
 
+  // -- Sorting question (chooses the track)
+  const [aiMaturity, setAiMaturity] = useState<AIMaturity | "">("");
+
   // -- Intake form
   const [companyName, setCompanyName] = useState("");
   const [industry, setIndustry] = useState<Industry | "">("");
@@ -160,8 +185,6 @@ export default function AssessmentPage() {
   const [selectedUseCases, setSelectedUseCases] = useState<string[]>([]);
   const [ticker, setTicker] = useState("");
   const [websiteUrl, setWebsiteUrl] = useState("");
-  const [executiveName, setExecutiveName] = useState("");
-  const [executiveEmail, setExecutiveEmail] = useState("");
 
   // -- Question responses keyed by question id
   const [responses, setResponses] = useState<
@@ -284,14 +307,22 @@ export default function AssessmentPage() {
     [currentQuestion]
   );
 
+  // Use cases only apply once AI activity exists. A company that has not
+  // started has nothing to select, and that is a valid answer.
+  const activeAI =
+    aiMaturity === "piloting" ||
+    aiMaturity === "in_production" ||
+    aiMaturity === "scaled";
+
   const intakeValid =
+    aiMaturity !== "" &&
     companyName.trim() !== "" &&
     industry !== "" &&
     revenue !== "" &&
     employeeCount !== "" &&
     publicOrPrivate !== "" &&
     regulatoryIntensity !== "" &&
-    selectedUseCases.length > 0 &&
+    (!activeAI || selectedUseCases.length > 0) &&
     Object.keys(validationErrors).length === 0;
 
   // Fetch dimension insight from API (escalating with each dimension)
@@ -389,9 +420,8 @@ export default function AssessmentPage() {
       publicOrPrivate: publicOrPrivate as "public" | "private",
       regulatoryIntensity:
         regulatoryIntensity as CompanyProfile["regulatoryIntensity"],
-      primaryAIUseCases: selectedUseCases,
-      executiveName: executiveName.trim() || undefined,
-      executiveEmail: executiveEmail.trim() || undefined,
+      primaryAIUseCases: activeAI ? selectedUseCases : [],
+      aiMaturity: (aiMaturity || undefined) as AIMaturity | undefined,
       ticker: ticker.trim() || undefined,
       websiteUrl: websiteUrl.trim() || undefined,
     };
@@ -423,7 +453,7 @@ export default function AssessmentPage() {
 
       if (fetchedQuestions.length === 0) {
         try {
-          const qRes = await fetch(`/api/assessment/questions?industry=${encodeURIComponent(industry)}`);
+          const qRes = await fetch(`/api/assessment/questions?industry=${encodeURIComponent(industry)}&maturity=${encodeURIComponent(aiMaturity)}`);
           if (qRes.ok) {
             const qData = await qRes.json();
             fetchedQuestions = qData.questions || qData || [];
@@ -584,7 +614,9 @@ export default function AssessmentPage() {
   // ---------- Header label ----------
 
   const headerLabel =
-    step === "intake"
+    step === "maturity"
+      ? "Getting Started"
+      : step === "intake"
       ? "Company Profile"
       : step === "questions" && currentGroup
       ? `Question ${overallQuestionIndex} of ${totalQuestions}`
@@ -762,18 +794,104 @@ export default function AssessmentPage() {
           </div>
         )}
 
+        {/* ---------- SORTING QUESTION ---------- */}
+        {step === "maturity" && (
+          <div>
+            <div className="text-center mb-10">
+              <p className="text-xs font-semibold text-tertiary tracking-[0.3em] uppercase mb-3">
+                Before anything else
+              </p>
+              <h1 className="text-2xl md:text-3xl font-bold text-navy mb-3">
+                {MATURITY_QUESTION.text}
+              </h1>
+              <div className="mx-auto w-12 h-px bg-navy/15 mb-4" />
+              <p className="text-foreground/60 text-sm max-w-lg mx-auto">
+                {MATURITY_QUESTION.subtext}
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              {MATURITY_QUESTION.options.map((opt) => {
+                const isSelected = aiMaturity === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    onClick={() => setAiMaturity(opt.value)}
+                    className={`question-option w-full text-left px-5 py-4 border transition-all leading-relaxed ${
+                      isSelected
+                        ? "border-navy bg-navy/5"
+                        : "border-light bg-white hover:border-accent hover:bg-white/80"
+                    }`}
+                  >
+                    <span className="flex items-start gap-3">
+                      <span
+                        className={`shrink-0 mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
+                          isSelected ? "border-navy" : "border-accent"
+                        }`}
+                      >
+                        {isSelected && (
+                          <span className="w-2.5 h-2.5 rounded-full bg-navy" />
+                        )}
+                      </span>
+                      <span>
+                        <span
+                          className={`block text-sm font-semibold ${
+                            isSelected ? "text-navy" : "text-foreground/85"
+                          }`}
+                        >
+                          {opt.label}
+                        </span>
+                        <span className="block text-sm text-foreground/55 mt-0.5">
+                          {opt.description}
+                        </span>
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-10 flex items-center justify-between">
+              <p className="text-xs text-tertiary max-w-xs">
+                22 questions, about 8 minutes. The question set adapts to your
+                answer here.
+              </p>
+              <button
+                onClick={() => setStep("intake")}
+                disabled={aiMaturity === ""}
+                className="bg-navy text-white px-8 py-3.5 text-sm font-semibold hover:bg-secondary transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
+              >
+                Continue
+                <svg
+                  className="w-4 h-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M17 8l4 4m0 0l-4 4m4-4H3"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* ---------- INTAKE FORM ---------- */}
         {step === "intake" && (
           <div>
             <div className="text-center mb-10">
               <p className="text-xs font-semibold text-tertiary tracking-[0.3em] uppercase mb-3">
-                Step 1
+                About your company
               </p>
               <h1 className="text-2xl md:text-3xl font-bold text-navy mb-3">Company Profile</h1>
               <div className="mx-auto w-12 h-px bg-navy/15 mb-4" />
               <p className="text-foreground/60 text-sm max-w-lg mx-auto">
-                We use this information to customize the diagnostic scoring and
-                generate industry-relevant benchmarks.
+                Ranges are fine. This tailors the scoring and the benchmarks to
+                companies like yours.
               </p>
             </div>
 
@@ -789,20 +907,8 @@ export default function AssessmentPage() {
                 />
               </Field>
 
-              {/* Stock Ticker + Website URL */}
+              {/* Website URL + Stock Ticker (ticker only for public cos) */}
               <div className="grid md:grid-cols-2 gap-6">
-                <Field label="Stock Ticker" optional>
-                  <input
-                    type="text"
-                    value={ticker}
-                    onChange={(e) => setTicker(e.target.value.toUpperCase())}
-                    className="form-input"
-                    placeholder="e.g. AAPL"
-                  />
-                  <p className="text-xs text-tertiary mt-1.5">
-                    Public companies only. Enables SEC filing analysis.
-                  </p>
-                </Field>
                 <Field label="Company Website" optional>
                   <input
                     type="url"
@@ -812,9 +918,23 @@ export default function AssessmentPage() {
                     placeholder="e.g. https://acme.com"
                   />
                   <p className="text-xs text-tertiary mt-1.5">
-                    Helps us identify the right company for research.
+                    Helps us research the right company while you answer.
                   </p>
                 </Field>
+                {publicOrPrivate === "public" && (
+                  <Field label="Stock Ticker" optional>
+                    <input
+                      type="text"
+                      value={ticker}
+                      onChange={(e) => setTicker(e.target.value.toUpperCase())}
+                      className="form-input"
+                      placeholder="e.g. AAPL"
+                    />
+                    <p className="text-xs text-tertiary mt-1.5">
+                      Enables SEC filing analysis.
+                    </p>
+                  </Field>
+                )}
               </div>
 
               {/* Industry */}
@@ -832,27 +952,35 @@ export default function AssessmentPage() {
                 />
               </Field>
 
-              {/* Revenue + Employees -- two columns */}
+              {/* Revenue + Employees -- range dropdowns, two columns */}
               <div className="grid md:grid-cols-2 gap-6">
-                <Field label="Annual Revenue (USD)" required error={validationErrors.revenue}>
-                  <input
-                    type="number"
+                <Field label="Annual Revenue" required error={validationErrors.revenue}>
+                  <select
                     value={revenue}
                     onChange={(e) => { setRevenue(e.target.value); setValidationErrors(({ revenue: _r, ...rest }) => rest); }}
                     className="form-input"
-                    placeholder="e.g. 500000000"
-                    min={0}
-                  />
+                  >
+                    <option value="">Select range...</option>
+                    {REVENUE_RANGES.map((r) => (
+                      <option key={r.label} value={r.value}>
+                        {r.label}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
-                <Field label="Employee Count" required error={validationErrors.employeeCount}>
-                  <input
-                    type="number"
+                <Field label="Employees" required error={validationErrors.employeeCount}>
+                  <select
                     value={employeeCount}
                     onChange={(e) => { setEmployeeCount(e.target.value); setValidationErrors(({ employeeCount: _ec, ...rest }) => rest); }}
                     className="form-input"
-                    placeholder="e.g. 5000"
-                    min={1}
-                  />
+                  >
+                    <option value="">Select range...</option>
+                    {EMPLOYEE_RANGES.map((r) => (
+                      <option key={r.label} value={r.value}>
+                        {r.label}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
               </div>
 
@@ -898,61 +1026,57 @@ export default function AssessmentPage() {
                 </select>
               </Field>
 
-              {/* AI Use Cases */}
-              <Field label="Primary AI Use Cases" required>
-                <p className="text-xs text-tertiary mb-3">
-                  Select all that apply to your organization.
-                </p>
-                <div className="grid sm:grid-cols-2 gap-2">
-                  {AI_USE_CASES.map((uc) => (
-                    <label
-                      key={uc}
-                      className={`flex items-center gap-2.5 px-4 py-2.5 border cursor-pointer transition-colors text-sm ${
-                        selectedUseCases.includes(uc)
-                          ? "border-navy bg-navy/5 text-navy"
-                          : "border-light bg-white text-foreground/70 hover:border-accent"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedUseCases.includes(uc)}
-                        onChange={() => toggleUseCase(uc)}
-                        className="accent-[var(--rlk-navy)] w-4 h-4"
-                      />
-                      {uc}
-                    </label>
-                  ))}
-                </div>
-              </Field>
-
-              {/* Executive Name */}
-              <Field label="Your Name" optional>
-                <input
-                  type="text"
-                  value={executiveName}
-                  onChange={(e) => setExecutiveName(e.target.value)}
-                  className="form-input"
-                  placeholder="Jane Smith"
-                />
-              </Field>
-
-              {/* Email */}
-              <Field label="Email Address" optional error={validationErrors.executiveEmail}>
-                <input
-                  type="email"
-                  value={executiveEmail}
-                  onChange={(e) => setExecutiveEmail(e.target.value)}
-                  className="form-input"
-                  placeholder="jane@company.com"
-                />
-                <p className="text-xs text-tertiary mt-1.5">
-                  Your completed diagnostic report will be delivered here.
-                </p>
-              </Field>
+              {/* AI Use Cases. only shown once AI activity exists */}
+              {activeAI && (
+                <Field label="Where is AI in play today?" required>
+                  <p className="text-xs text-tertiary mb-3">
+                    Select all that apply.
+                  </p>
+                  <div className="grid sm:grid-cols-2 gap-2">
+                    {AI_USE_CASES.map((uc) => (
+                      <label
+                        key={uc}
+                        className={`flex items-center gap-2.5 px-4 py-2.5 border cursor-pointer transition-colors text-sm ${
+                          selectedUseCases.includes(uc)
+                            ? "border-navy bg-navy/5 text-navy"
+                            : "border-light bg-white text-foreground/70 hover:border-accent"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedUseCases.includes(uc)}
+                          onChange={() => toggleUseCase(uc)}
+                          className="accent-[var(--rlk-navy)] w-4 h-4"
+                        />
+                        {uc}
+                      </label>
+                    ))}
+                  </div>
+                </Field>
+              )}
             </div>
 
             {/* Submit */}
-            <div className="mt-12 flex justify-end">
+            <div className="mt-12 flex justify-between items-center">
+              <button
+                onClick={() => setStep("maturity")}
+                className="text-sm text-secondary hover:text-navy transition-colors flex items-center gap-1.5"
+              >
+                <svg
+                  className="w-4 h-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M7 16l-4-4m0 0l4-4m-4 4h18"
+                  />
+                </svg>
+                Back
+              </button>
               <button
                 onClick={handleIntakeSubmit}
                 disabled={!intakeValid || submitting}
@@ -1006,13 +1130,18 @@ export default function AssessmentPage() {
               {currentQuestion.options.map((opt, oi) => {
                 const isSelected =
                   responses[currentQuestion.id]?.optionIndex === oi;
+                const isDontKnow = opt.dontKnow === true;
                 return (
                   <button
                     key={oi}
                     onClick={() => selectOption(oi)}
                     className={`question-option w-full text-left px-5 py-4 border transition-all text-sm leading-relaxed ${
+                      isDontKnow ? "mt-5" : ""
+                    } ${
                       isSelected
                         ? "border-navy bg-navy/5 text-navy font-medium"
+                        : isDontKnow
+                        ? "border-light border-dashed bg-white text-foreground/60 hover:border-accent"
                         : "border-light bg-white text-foreground/80 hover:border-accent hover:bg-white/80"
                     }`}
                   >
@@ -1032,6 +1161,21 @@ export default function AssessmentPage() {
                 );
               })}
             </div>
+
+            {/* What the market shows. revealed once the question is answered */}
+            {responses[currentQuestion.id] && currentQuestion.benchmark && (
+              <div className="benchmark-reveal mt-6 bg-white border border-light px-5 py-4">
+                <p className="text-[11px] font-semibold text-tertiary tracking-[0.25em] uppercase mb-1.5">
+                  What the market shows
+                </p>
+                <p className="text-sm text-foreground/80 leading-relaxed">
+                  {currentQuestion.benchmark.stat}
+                </p>
+                <p className="text-xs text-tertiary mt-1.5">
+                  {currentQuestion.benchmark.source}
+                </p>
+              </div>
+            )}
 
             {/* Navigation */}
             <div className="mt-10 flex justify-between items-center">
@@ -1114,7 +1258,7 @@ export default function AssessmentPage() {
             </div>
 
             {/* AI Insight Card (the main event) */}
-            <div className="insight-card bg-white border border-light text-left p-6 mb-6 border-l-4 border-l-navy">
+            <div className="insight-card bg-white border border-light text-left p-6 mb-6">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
                   <svg className="w-4 h-4 text-navy" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -1418,6 +1562,11 @@ export default function AssessmentPage() {
         }
         .question-option:hover {
           transform: translateX(2px);
+        }
+
+        /* Benchmark reveal after answering */
+        .benchmark-reveal {
+          animation: insightFadeIn 0.4s ease-out;
         }
 
         /* Insight card fade-in */

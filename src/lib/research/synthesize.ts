@@ -526,14 +526,14 @@ async function synthesizeVendorAnalysis(
   const response = await client.messages.create({
     model: 'claude-sonnet-4-6',
     max_tokens: 3000,
-    system: `You are a senior technology analyst at Gartner or Forrester. Analyze the AI vendor landscape for this company's specific industry and use cases. Be specific about vendor names, capabilities, and limitations. Your analysis should help a CIO evaluate whether their current vendor investments are optimal. Respond ONLY with valid JSON.\n\n${NO_EM_DASH_DIRECTIVE}`,
+    system: `You are a senior technology analyst at Gartner or Forrester. Analyze the AI vendor market for this company's specific industry and use cases. Be specific about vendor names, capabilities, and limitations. Your analysis should help a CIO evaluate whether their current vendor investments are optimal. Respond ONLY with valid JSON.\n\n${NO_EM_DASH_DIRECTIVE}`,
     messages: [
       {
         role: 'user',
-        content: `Analyze the AI vendor landscape for a ${profile.industry} company (~${profile.employeeCount.toLocaleString()} employees, ${profile.publicOrPrivate}) with these primary AI use cases: ${useCases}.
+        content: `Analyze the AI vendor market for a ${profile.industry} company (~${profile.employeeCount.toLocaleString()} employees, ${profile.publicOrPrivate}) with these primary AI use cases: ${useCases}.
 
 VENDOR-RELATED NEWS & SIGNALS:
-${vendorNewsText || 'No vendor-specific news found. Rely on your knowledge of the current vendor landscape.'}
+${vendorNewsText || 'No vendor-specific news found. Rely on your knowledge of the current vendor market.'}
 
 Using the news above plus your knowledge of the AI vendor ecosystem, identify the top 5-8 vendors most relevant to this company's industry and use cases. For each vendor, assess fit, cost, and market position.
 

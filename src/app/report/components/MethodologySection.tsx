@@ -91,7 +91,7 @@ export default function MethodologySection({ result, sectionNumber, bare }: Meth
           <div>
           <div className="space-y-3">
             <MethodologyItem label="Dimensions Assessed" value="5 behavioral dimensions" />
-            <MethodologyItem label="Total Questions" value="61 behavioral questions" />
+            <MethodologyItem label="Total Questions" value={`${result.responses.length} behavioral questions, adaptive by AI maturity`} />
             <MethodologyItem label="Response Scale" value="0 to 5 per question" />
             <MethodologyItem label="Normalization" value="Raw scores normalized to 0 to 100 scale per dimension" />
             <MethodologyItem label="Overall Score" value="Weighted composite of all five dimension scores" />
@@ -144,15 +144,14 @@ export default function MethodologySection({ result, sectionNumber, bare }: Meth
           <div>
             <div className="space-y-2">
               {[
-                { source: "Behavioral Diagnostic", detail: "61 questions across 5 dimensions, completed by organizational respondent" },
+                { source: "Behavioral Diagnostic", detail: "Adaptive question set across 5 dimensions, completed by organizational respondent" },
                 { source: "SEC EDGAR Filings", detail: "Public company financial disclosures, 10-K and 10-Q filings, proxy statements" },
                 { source: "Google News Intelligence", detail: "Recent company and industry news, leadership signals, market developments" },
                 { source: "Industry Benchmarks", detail: "Sector-specific AI maturity benchmarks and peer comparison data" },
-                { source: "Vendor Intelligence", detail: "AI vendor landscape data, pricing benchmarks, capability assessments" },
+                { source: "Vendor Intelligence", detail: "AI vendor market data, pricing benchmarks, capability assessments" },
                 { source: "Regulatory Analysis", detail: "Industry-specific compliance requirements, AI governance standards, emerging regulation" },
               ].map((ds) => (
-                <div key={ds.source} className="flex gap-3 p-3 bg-offwhite border border-light">
-                  <div className="w-1.5 flex-shrink-0 mt-0.5" style={{ backgroundColor: "#0B1D3A", height: 32 }} />
+                <div key={ds.source} className="p-3 bg-offwhite border border-light">
                   <div>
                     <p className="text-xs font-semibold text-secondary">{ds.source}</p>
                     <p className="text-[11px] text-tertiary leading-relaxed">{ds.detail}</p>
@@ -203,7 +202,7 @@ export default function MethodologySection({ result, sectionNumber, bare }: Meth
               The capture rates are triangulated from three independent research streams, then calibrated
               against diagnostic scoring data:
             </p>
-            <div className="pl-3 border-l-2 border-navy/20 space-y-2">
+            <div className="space-y-2">
               <p>
                 <strong className="text-secondary">1. McKinsey Global Institute &quot;The State of AI&quot; (2024).</strong>{" "}
                 McKinsey&apos;s annual survey of 1,800+ organizations across industries reports that only 28% of respondents
@@ -403,7 +402,7 @@ export default function MethodologySection({ result, sectionNumber, bare }: Meth
               { group: "Infrastructure & Energy", rationale: "Capital-intensive asset bases with 20-40 year replacement cycles. Legacy SCADA systems, long procurement timelines, and safety-critical operations limit AI deployment velocity." },
               { group: "Public Sector & Nonprofit", rationale: "Procurement constraints (FAR/DFAR), FedRAMP requirements, limited IT budgets, and risk-averse cultures create the widest gap between AI potential and actual capture." },
             ] as const).map((item) => (
-              <div key={item.group} className="text-[10px] text-foreground/50 leading-relaxed pl-3 border-l-2 border-light">
+              <div key={item.group} className="text-[10px] text-foreground/50 leading-relaxed pl-0">
                 <span className="font-semibold text-foreground/70">{item.group}:</span> {item.rationale}
               </div>
             ))}
@@ -454,7 +453,7 @@ export default function MethodologySection({ result, sectionNumber, bare }: Meth
               "World Economic Forum, \"Future of Jobs Report\" (2024). Source for cross-industry AI displacement and augmentation estimates used to validate productivity potential percentages.",
               "Bureau of Labor Statistics, Occupational Employment and Wage Statistics (2024). Source for industry-specific labor cost baselines used in the Total Labor Cost calculation.",
             ].map((cite, i) => (
-              <p key={i} className="text-[10px] text-foreground/40 leading-relaxed pl-3 border-l-2 border-light">
+              <p key={i} className="text-[10px] text-foreground/40 leading-relaxed pl-0">
                 {cite}
               </p>
             ))}
@@ -468,7 +467,10 @@ export default function MethodologySection({ result, sectionNumber, bare }: Meth
       <MethodCollapsible title="Confidence & Quality Metrics">
         <div className="grid md:grid-cols-2 gap-4">
           <div className="space-y-2">
-            <MethodologyItem label="Questions Answered" value={`${result.responses.length} of 61 questions (${Math.round((result.responses.length / 61) * 100)}% completion)`} />
+            <MethodologyItem label="Questions Answered" value={`${result.responses.length} questions completed`} />
+            {result.visibilityGap && result.visibilityGap.total > 0 && (
+              <MethodologyItem label="Visibility Gaps" value={`${result.visibilityGap.total} answered "I don't know". excluded from scoring, reported as findings`} />
+            )}
             <MethodologyItem label="Stage Classification" value={`Stage ${result.stageClassification.primaryStage}: ${result.stageClassification.stageName}`} />
             <MethodologyItem label="Capture Rate Model" value={`7-input model → ${adjustedRatePercent}% estimated capture (see "Estimating AI Value Capture Percentages" above)`} />
           </div>
@@ -491,7 +493,7 @@ export default function MethodologySection({ result, sectionNumber, bare }: Meth
               <p className="text-xs font-semibold text-navy tracking-wider uppercase mb-2">{group.category}</p>
               <div className="space-y-1">
                 {group.sources.map((s, i) => (
-                  <p key={i} className="text-[11px] text-foreground/50 leading-relaxed pl-3 border-l-2 border-light">
+                  <p key={i} className="text-[11px] text-foreground/50 leading-relaxed pl-0">
                     {s.citation}
                   </p>
                 ))}
@@ -506,7 +508,7 @@ export default function MethodologySection({ result, sectionNumber, bare }: Meth
   if (bare) return content;
 
   return (
-    <section className="bg-white border border-light border-t-[3px] border-t-navy/10 p-6 md:p-10 lg:p-12 mb-10 shadow-sm">
+    <section className="bg-white border border-light p-6 md:p-10 lg:p-12 mb-10 shadow-sm">
       {/* Section Header */}
       <div className="mb-2">
         <div className="flex items-center gap-4">

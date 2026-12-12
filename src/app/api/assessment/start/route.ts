@@ -5,8 +5,8 @@
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
-import { createSession } from '@/lib/db/store';
-import { DIAGNOSTIC_QUESTIONS } from '@/lib/diagnostic/questions';
+import { createSession, updateSession } from '@/lib/db/store';
+import { getQuestionsForSession } from '@/lib/diagnostic/question-router';
 import { startBackgroundResearch } from '@/lib/research/engine';
 import { validateCompanyProfile } from '@/lib/validation/intake';
 import type { CompanyProfile } from '@/types/diagnostic';
@@ -28,6 +28,14 @@ export async function POST(request: NextRequest) {
     }
 
     const session = await createSession(profile);
+
+    // Route to the track chosen by the sorting question and persist it.
+    const { track, questions } = getQuestionsForSession(
+      profile.industry,
+      profile.aiMaturity
+    );
+    await updateSession(session.id, { track });
+    session.track = track;
 
     // Kick off background research immediately. runs while customer answers questions
     // This searches SEC filings, news, press releases, leadership interviews, etc.
@@ -57,7 +65,7 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json(
-      { session, questions: DIAGNOSTIC_QUESTIONS },
+      { session, questions, track },
       { status: 201 }
     );
   } catch (err: unknown) {

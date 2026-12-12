@@ -23,6 +23,14 @@ const VALID_INDUSTRIES: Industry[] = [
 
 const VALID_REGULATORY = ['low', 'moderate', 'high', 'very_high'];
 
+const VALID_MATURITY = [
+  'not_started',
+  'exploring',
+  'piloting',
+  'in_production',
+  'scaled',
+];
+
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface ValidationResult {
@@ -81,9 +89,21 @@ export function validateCompanyProfile(profile: Partial<CompanyProfile>): Valida
     errors.regulatoryIntensity = 'Invalid regulatory intensity.';
   }
 
-  // AI use cases
-  if (!profile.primaryAIUseCases || profile.primaryAIUseCases.length === 0) {
-    errors.primaryAIUseCases = 'Select at least one AI use case.';
+  // AI maturity (the sorting question)
+  if (!profile.aiMaturity) {
+    errors.aiMaturity = 'Tell us where you are with AI so we can adapt the questions.';
+  } else if (!VALID_MATURITY.includes(profile.aiMaturity)) {
+    errors.aiMaturity = 'Invalid maturity selection.';
+  }
+
+  // AI use cases. Only meaningful when AI activity exists; a company that
+  // has not started has no use cases to name, and that is fine.
+  const activeAI =
+    profile.aiMaturity === 'piloting' ||
+    profile.aiMaturity === 'in_production' ||
+    profile.aiMaturity === 'scaled';
+  if (activeAI && (!profile.primaryAIUseCases || profile.primaryAIUseCases.length === 0)) {
+    errors.primaryAIUseCases = 'Select at least one area where AI is in play.';
   }
 
   // Email (optional, but validate format if provided)

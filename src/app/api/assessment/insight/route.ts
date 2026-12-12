@@ -419,7 +419,7 @@ function getLayerPrompt(
         'Sentence 3: a specific competitive comparison (name competitors and what they do differently). ' +
         'Sentence 4: a dollar-range estimate of unrealized annual value. ' +
         'Sentence 5: the single highest-leverage intervention your analysis has identified. ' +
-        'Sentence 6: reference that the full report includes a vendor landscape assessment, 90-day action plan, ' +
+        'Sentence 6: reference that the full report includes a vendor market assessment, 90-day action plan, ' +
         'and company-specific intelligence from public filings that makes these findings actionable. ' +
         'Sentence 7: close with a direct, confident statement about what will happen if the organization does not act. ' +
         baseRules + 'Tone: the close of a $200K engagement pitch. Make it undeniable.',
@@ -446,7 +446,7 @@ function buildReportPreview(layer: number, companyName: string): {
     'Financial Impact Quantification',
     'Competitive Positioning',
     'Security & Governance Risk Assessment',
-    'Vendor Landscape Analysis',
+    'Vendor Market Analysis',
     '90-Day Action Plan',
   ];
 

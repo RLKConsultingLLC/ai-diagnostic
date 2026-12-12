@@ -6,6 +6,7 @@
 // =============================================================================
 
 import type { AssessmentResponse, ConsistencyFlag } from '@/types/diagnostic';
+import { isDontKnowResponse } from './questions-index';
 
 interface ContradictionRule {
   questionA: string;
@@ -81,6 +82,44 @@ const CONTRADICTION_RULES: ContradictionRule[] = [
     explanation:
       'A disconnected finance team makes strong board-level AI justification unlikely. Board reporting typically requires finance involvement in validating ROI claims.',
   },
+
+  // ---- Readiness track pairs ----
+  {
+    questionA: 'R-DV-01', // Idea to action (slow = low)
+    questionB: 'R-DV-04', // Competitive response (fast = high)
+    check: (a, b) => a <= 1 && b >= 4,
+    type: 'contradiction',
+    severity: 'high',
+    explanation:
+      'Ideas that wait quarters for a decision are hard to reconcile with a company that answers competitors inside a month. One of these answers is the optimistic version.',
+  },
+  {
+    questionA: 'R-ET-01', // Workflow cost baseline (none = low)
+    questionB: 'R-ET-02', // Investment measurement (rigorous = high)
+    check: (a, b) => a <= 1 && b >= 4,
+    type: 'contradiction',
+    severity: 'high',
+    explanation:
+      'A company that cannot name its most expensive workflow rarely runs every investment against a named metric and baseline. The measurement habit and the baseline tend to arrive together.',
+  },
+  {
+    questionA: 'R-AS-01', // Who can approve a small tool (unclear = low)
+    questionB: 'R-DV-03', // Software purchase speed (days = high)
+    check: (a, b) => a <= 1 && b >= 4,
+    type: 'unlikely',
+    severity: 'moderate',
+    explanation:
+      'Buying software in days is unlikely when nobody can say who approves a $500 tool. Fast procurement requires a clear decision path.',
+  },
+  {
+    questionA: 'R-WI-03', // Time visibility (none = low)
+    questionB: 'R-ET-01', // Cost per workflow managed (high)
+    check: (a, b) => a <= 1 && b >= 4,
+    type: 'contradiction',
+    severity: 'moderate',
+    explanation:
+      'Cost per workflow cannot be a managed number in a company where nobody measures where time goes. The two answers describe different companies.',
+  },
 ];
 
 export function checkConsistency(
@@ -88,6 +127,9 @@ export function checkConsistency(
 ): ConsistencyFlag[] {
   const scoreMap = new Map<string, number>();
   for (const r of responses) {
+    // Don't-know answers carry a stored score of 0 but are not claims about
+    // the organization, so they can neither create nor resolve a contradiction.
+    if (isDontKnowResponse(r.questionId, r.selectedOptionIndex)) continue;
     scoreMap.set(r.questionId, r.score);
   }
 

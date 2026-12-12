@@ -9,9 +9,32 @@ export type Dimension =
   | 'decision_velocity'
   | 'economic_translation';
 
+// Where the organization is with AI today. Captured by the sorting question
+// at the start of intake; routes the respondent to a question track.
+export type AIMaturity =
+  | 'not_started'
+  | 'exploring'
+  | 'piloting'
+  | 'in_production'
+  | 'scaled';
+
+// readiness = pre-AI organizational readiness bank (R-* questions)
+// performance = the active-AI bank (survivors of the original 61)
+export type AssessmentTrack = 'readiness' | 'performance';
+
 export interface AnswerOption {
   text: string;
   score: number; // 0-5
+  // "I don't know" answers are excluded from scoring and counted as a
+  // visibility gap, which is itself a diagnostic finding. Never penalized.
+  dontKnow?: boolean;
+}
+
+// A verified market statistic shown after the respondent answers, so the
+// assessment teaches at every step. See lib/diagnostic/benchmarks.ts.
+export interface QuestionBenchmark {
+  stat: string;
+  source: string;
 }
 
 export interface DiagnosticQuestion {
@@ -23,6 +46,7 @@ export interface DiagnosticQuestion {
   weight: number; // Base weight (1.0 = normal, can be adjusted by customization)
   tags: string[]; // For customization matching (e.g., 'governance', 'financial')
   industryExamples?: Partial<Record<Industry, string>>; // Industry-specific subtext
+  benchmark?: QuestionBenchmark; // Injected at serve time by the router
 }
 
 export interface CompanyProfile {
@@ -37,6 +61,9 @@ export interface CompanyProfile {
   publicOrPrivate: 'public' | 'private';
   regulatoryIntensity: 'low' | 'moderate' | 'high' | 'very_high';
   primaryAIUseCases: string[]; // e.g., ['claims', 'underwriting', 'customer_service']
+  // Sorting-question answer. Optional for backward compatibility with
+  // sessions created before the two-track redesign (treated as performance).
+  aiMaturity?: AIMaturity;
   executiveName?: string;
   executiveTitle?: string;
   executiveEmail?: string;
@@ -172,6 +199,24 @@ export interface EconomicEstimate {
   sources?: EconomicSource[];
 }
 
+// A named, memorable pattern computed from the shape of the five dimension
+// scores. The phrase a leader repeats when they describe their result.
+export interface Archetype {
+  key: string;
+  name: string;
+  line: string; // one-sentence identity
+  description: string; // one short paragraph
+}
+
+// Count of "I don't know" answers. A cluster of these is a visibility gap:
+// the organization cannot see parts of its own operation. Reported as a
+// finding, never as a penalty.
+export interface VisibilityGap {
+  total: number;
+  byDimension: Partial<Record<Dimension, number>>;
+  questionIds: string[];
+}
+
 export interface DiagnosticResult {
   id: string;
   completedAt: string;
@@ -182,6 +227,9 @@ export interface DiagnosticResult {
   stageClassification: StageClassification;
   economicEstimate: EconomicEstimate;
   overallScore: number; // 0-100 composite
+  track?: AssessmentTrack; // which question bank produced this result
+  archetype?: Archetype;
+  visibilityGap?: VisibilityGap;
   responseQuality?: ResponseQualityMetrics;
   consistencyFlags?: ConsistencyFlag[];
   researchAlignment?: string; // Narrative from research-scoring integration
@@ -197,6 +245,9 @@ export interface SensitivityItem {
   overallDelta: number;
   stageDelta: number;
   dimensionDelta: number;
+  // Estimated annual dollars moved from unrealized to captured if this one
+  // answer improved a single step. Computed for the top items only.
+  annualValueDelta?: number;
 }
 
 export interface SensitivityResult {
@@ -242,6 +293,7 @@ export interface AssessmentSession {
   companyProfile: CompanyProfile;
   responses: AssessmentResponse[];
   currentQuestionIndex: number;
+  track?: AssessmentTrack; // derived from companyProfile.aiMaturity at start
   status: 'intake' | 'in_progress' | 'completed' | 'report_generated' | 'paid';
   diagnosticResult?: DiagnosticResult;
   generatedReport?: GeneratedReport;

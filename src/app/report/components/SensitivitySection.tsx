@@ -21,7 +21,7 @@ export default function SensitivitySection({ sensitivity, sectionNumber }: Sensi
   const maxDelta = Math.max(...sensitivity.topImpactQuestions.map((q) => q.overallDelta));
 
   return (
-    <section className="bg-white border border-light border-t-[3px] border-t-navy/10 p-6 md:p-10 lg:p-12 mb-10 shadow-sm">
+    <section className="bg-white border border-light p-6 md:p-10 lg:p-12 mb-10 shadow-sm">
       {/* Section Header */}
       <div className="mb-2">
         <div className="flex items-center gap-4">

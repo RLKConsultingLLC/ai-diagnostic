@@ -11,7 +11,8 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: "RLK AI Diagnostic",
-  description: "AI Strategy Diagnostic for Enterprise Leadership",
+  description:
+    "A free, adaptive AI diagnostic for leaders at any stage, including none. 22 questions, about 8 minutes, and a board-ready report with the economics in dollars.",
 };
 
 export default function RootLayout({

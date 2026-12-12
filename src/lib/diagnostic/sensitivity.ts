@@ -15,7 +15,8 @@ import type {
 } from '@/types/diagnostic';
 import { computeDimensionScores, computeAllIndices, computeOverallScore } from './scoring';
 import { classifyStage } from './stages';
-import { DIAGNOSTIC_QUESTIONS } from './questions';
+import { computeEconomicEstimate } from './economic';
+import { QUESTION_BY_ID, isDontKnowResponse } from './questions-index';
 
 export function computeSensitivityAnalysis(
   responses: AssessmentResponse[],
@@ -30,15 +31,23 @@ export function computeSensitivityAnalysis(
   const items: SensitivityItem[] = [];
 
   for (const response of responses) {
-    const question = DIAGNOSTIC_QUESTIONS.find((q) => q.id === response.questionId);
+    const question = QUESTION_BY_ID.get(response.questionId);
     if (!question) continue;
 
+    // Don't-know answers are a visibility gap, not a lever. The report
+    // addresses them separately; hypothesizing an answer the respondent
+    // could not give would be fiction.
+    if (isDontKnowResponse(response.questionId, response.selectedOptionIndex)) continue;
+
+    // Real answer options only (excludes any stored don't-know option)
+    const realOptions = question.options.filter((o) => !o.dontKnow);
+
     // Max score is 5. skip if already at max
-    const maxOption = Math.max(...question.options.map((o) => o.score));
+    const maxOption = Math.max(...realOptions.map((o) => o.score));
     if (response.score >= maxOption) continue;
 
     // Find the next higher score option
-    const availableScores = question.options
+    const availableScores = realOptions
       .map((o) => o.score)
       .filter((s) => s > response.score)
       .sort((a, b) => a - b);
@@ -82,6 +91,25 @@ export function computeSensitivityAnalysis(
   // Sort by overall delta descending, take top 10
   items.sort((a, b) => b.overallDelta - a.overallDelta);
   const topImpactQuestions = items.slice(0, 10);
+
+  // Price the top 3 levers in dollars: rerun the economic model with the
+  // hypothetical answer and measure how much value moves from unrealized to
+  // captured. Conservative by construction (midpoint to midpoint, floored
+  // at zero, and revenue caps apply to both sides).
+  const baselineEcon = computeEconomicEstimate(profile, baselineStage, baselineDimScores);
+  const baselineUnrealizedMid =
+    (baselineEcon.unrealizedValueLow + baselineEcon.unrealizedValueHigh) / 2;
+
+  for (const item of topImpactQuestions.slice(0, 3)) {
+    const modifiedResponses = responses.map((r) =>
+      r.questionId === item.questionId ? { ...r, score: item.hypotheticalScore } : r
+    );
+    const modDimScores = computeDimensionScores(modifiedResponses, profile);
+    const modStage = classifyStage(modDimScores, computeAllIndices(modifiedResponses));
+    const modEcon = computeEconomicEstimate(profile, modStage, modDimScores);
+    const modUnrealizedMid = (modEcon.unrealizedValueLow + modEcon.unrealizedValueHigh) / 2;
+    item.annualValueDelta = Math.max(0, Math.round(baselineUnrealizedMid - modUnrealizedMid));
+  }
 
   // Find which dimension has the most leverage
   const dimensionDeltas: Record<string, number> = {};
