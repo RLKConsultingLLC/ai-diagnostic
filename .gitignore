@@ -46,3 +46,6 @@ next-env.d.ts
 
 # local dev store
 /.data/
+
+# evolution agent state and config: private, never published
+/evolution/
