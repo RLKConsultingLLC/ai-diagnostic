@@ -188,7 +188,9 @@ function scoreAdoptionBehavior(p: CompanyResearchProfile): {
   } else if (investments.length === 0) {
     score -= 10;
     signals.push({
-      text: 'No disclosed AI investments, partnerships, or acquisitions in the public record',
+      // Worded as a limit of the search. A report once told a retailer it had
+      // "no disclosed AI investment" a year after its CEO announced one.
+      text: 'Our search of public sources did not surface AI investments, partnerships, or acquisitions. This is a gap in what the search found, and the company may have disclosed some',
       source: `${p.sourcesConsulted} sources reviewed`,
     });
   } else {
