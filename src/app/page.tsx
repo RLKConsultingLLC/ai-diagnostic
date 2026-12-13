@@ -1,3 +1,4 @@
+import MobileStartBar from './components/MobileStartBar';
 import Link from "next/link";
 import Image from "next/image";
 
@@ -49,14 +50,13 @@ export default function Home() {
           <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[800px] h-[800px] rounded-full bg-navy/[0.015] blur-3xl translate-y-1/2" />
         </div>
 
-        <div className="relative mx-auto max-w-6xl px-6 py-24 md:py-32 lg:py-36">
+        <div className="relative mx-auto max-w-6xl px-6 py-10 md:py-32 lg:py-36">
           <div className="text-center max-w-4xl mx-auto">
             <p className="text-tertiary text-xs md:text-sm font-semibold tracking-[0.3em] uppercase mb-6">
               For leaders at every stage of AI, including none
             </p>
             <h1 className="text-4xl md:text-5xl lg:text-[3.5rem] leading-[1.1] font-bold text-navy tracking-tight mb-8">
-              Your AI investments are working.
-              <span className="block mt-2 text-foreground/50">Your organization is not.</span>
+              What is keeping AI out of your P&amp;L?
             </h1>
             <div className="mx-auto w-16 h-px bg-navy/20 mb-8" />
             <p className="text-lg md:text-xl text-foreground/70 leading-relaxed mb-4 max-w-2xl mx-auto">
@@ -64,7 +64,7 @@ export default function Home() {
               moves. This diagnostic finds the structural reason in 22
               questions, whether you run fifty AI tools or none at all.
             </p>
-            <p className="text-base text-foreground/55 leading-relaxed mb-12 max-w-2xl mx-auto">
+            <p className="text-base text-foreground/55 leading-relaxed mb-8 md:mb-12 max-w-2xl mx-auto">
               Built on frameworks from a decade at McKinsey and Deloitte.
               Answering I don&apos;t know counts as a finding.
             </p>
@@ -393,8 +393,8 @@ export default function Home() {
         <div className="mx-auto max-w-6xl px-6">
           <div className="text-center mb-14">
             <h2 className="text-2xl md:text-3xl mb-3">
-              Most assessments count your tools. This one reads your
-              organization.
+              This diagnostic reads how your organization decides, funds
+              and ships AI.
             </h2>
           </div>
           <div className="grid md:grid-cols-2 gap-0 max-w-4xl mx-auto overflow-hidden border border-light">
@@ -615,6 +615,10 @@ export default function Home() {
           </div>
         </div>
       </footer>
+
+      {/* Mobile start bar. Keeps the one action in reach on a long page. */}
+      <MobileStartBar />
+      <div className="md:hidden h-[68px] bg-navy" aria-hidden="true" />
     </div>
   );
 }
