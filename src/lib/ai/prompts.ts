@@ -297,12 +297,16 @@ DIRECTIVES:
 - Answers marked COULD NOT ANSWER are visibility gaps. Reference them as things leadership cannot currently see, never as poor performance.`;
 }
 
-function serializeMarketBenchmarks(): string {
-  const groups = REPORT_BENCHMARKS.map((g) => {
+// The agents theme goes only to the governance section. Sections are written
+// in parallel, so a fact handed to all of them gets quoted by several.
+function serializeMarketBenchmarks(sectionSlug?: string): string {
+  const groups = REPORT_BENCHMARKS.filter(
+    (g) => !/agents/i.test(g.theme) || !sectionSlug || sectionSlug === 'security-governance-risk'
+  ).map((g) => {
     const facts = g.facts.map((f) => `- ${f.stat} (${f.source})`).join('\n');
     return `${g.theme}:\n${facts}`;
   });
-  return `MARKET BENCHMARKS (verified December 2026, cite with the attributions shown):
+  return `MARKET BENCHMARKS (verified December 2026, cite with the attributions shown, and use any one benchmark at most once in this section):
 ${groups.join('\n')}`;
 }
 
@@ -369,7 +373,7 @@ ${serializeEconomicEstimate(result.economicEstimate)}
 
 ${serializeRespondentAnswers(result)}
 
-${serializeMarketBenchmarks()}`;
+${serializeMarketBenchmarks(sectionSlug)}`;
 
   const visibilityBlock = serializeVisibilityGap(result);
   if (visibilityBlock) {
@@ -786,7 +790,7 @@ REGULATORY DATES (verified December 2026):
 - Texas: the Responsible Artificial Intelligence Governance Act (HB 149) has been in effect since January 1, 2026.
 - California: businesses covered by the privacy agency's automated decision-making rules must comply beginning January 1, 2027.
 - NIST: a draft successor to the AI Risk Management Framework 1.0 was published December 9, 2026, with comments due February 8, 2027. Version 1.0 remains the reference until the draft is final.
-DIRECTIVE: Name only the regulations that apply to this company's footprint and industry. Take every date from this list or from the research intelligence. If a regulation is not listed in either place, name it without a date.
+DIRECTIVE: Name only the regulations that apply to this company's footprint and industry. Take every date from this list or from the research intelligence, and where the two disagree on a regulation this list wins, including its current name. If a regulation is not listed in either place, name it without a date.
 
 AI agents: where the answers or the research show AI agents in use or planned (software that takes actions without a person approving each step), say inside the most relevant risk domain what each agent may touch, what gets logged, and who is named as its owner. If nothing indicates agents, spend one sentence on it at most.
 
