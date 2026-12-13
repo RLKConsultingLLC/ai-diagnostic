@@ -346,7 +346,7 @@ function serializeIndustryComparison(result: DiagnosticResult, sectionSlug?: str
 DIRECTIVE: Reference this comparison once, early, and describe it as modeled from published research, never as proprietary survey data.`;
   }
   return `${data}
-DIRECTIVE: The reader has already seen this comparison earlier in the report. Do not restate the overall score against the industry average or the top quartile in this section, and do not open on the overall score. Open on the one finding only this section can deliver.`;
+DIRECTIVE: The reader has already seen this comparison earlier in the report. Do not restate the overall score against the industry average or the top quartile in this section, and do not open on the overall score. Begin with a finding specific to this section's own subject, stated as a plain fact about the company. Never describe the section or its purpose.`;
 }
 
 function buildDiagnosticDataBlock(result: DiagnosticResult, research?: CompanyResearchProfile, sectionSlug?: string): string {
