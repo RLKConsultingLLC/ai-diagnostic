@@ -9,7 +9,8 @@ import { getQuestionsForSession, getTrackQuestions, servedOptionCount } from '..
 import { READINESS_QUESTIONS, PERFORMANCE_TRACK_IDS, MATURITY_QUESTION, trackForMaturity } from '../src/lib/diagnostic/readiness-questions';
 import { DIAGNOSTIC_QUESTIONS } from '../src/lib/diagnostic/questions';
 import { QUESTION_BY_ID, isDontKnowResponse } from '../src/lib/diagnostic/questions-index';
-import { QUESTION_BENCHMARKS } from '../src/lib/diagnostic/benchmarks';
+import { QUESTION_BENCHMARKS, REPORT_BENCHMARKS } from '../src/lib/diagnostic/benchmarks';
+import { SECTION_PROMPTS, SECTION_ORDER } from '../src/lib/ai/prompts';
 import { runDiagnostic } from '../src/lib/diagnostic/engine';
 import { computeVisibilityGap } from '../src/lib/diagnostic/scoring';
 import type { AssessmentResponse, CompanyProfile, DiagnosticQuestion } from '../src/types/diagnostic';
@@ -164,6 +165,26 @@ check('top sensitivity items carry annualValueDelta', lever !== undefined);
 check('annualValueDelta is non-negative and finite', lever !== undefined && Number.isFinite(lever.annualValueDelta) && lever.annualValueDelta! >= 0, String(lever?.annualValueDelta));
 const pricedCount = (pFastBlind.sensitivityAnalysis?.topImpactQuestions ?? []).filter(i => i.annualValueDelta !== undefined).length;
 check('exactly top 3 items priced', pricedCount === 3, String(pricedCount));
+
+console.log('\n== AI agents coverage (2026-12-E1) ==');
+const as10 = QUESTION_BY_ID.get('AS-10')!;
+const wi05 = QUESTION_BY_ID.get('WI-05')!;
+check('AS-10 and WI-05 name AI agents', /agents/i.test(as10.text) && /agents/i.test(wi05.text));
+check('AS-10 scores unchanged', as10.options.filter(o => !o.dontKnow).map(o => o.score).join(',') === '0,1,2,4,5');
+check('WI-05 scores unchanged', wi05.options.filter(o => !o.dontKnow).map(o => o.score).join(',') === '0,1,2,4,5');
+check('report benchmarks carry an agents theme', REPORT_BENCHMARKS.some(g => /agent/i.test(g.theme) && g.facts.length >= 2));
+check('every benchmark names a source with a year', [...Object.values(QUESTION_BENCHMARKS), ...REPORT_BENCHMARKS.flatMap(g => g.facts)].every(f => /20\d\d/.test(f.source)));
+check('governance prompt asks about agent controls', /AI agents: where the answers/.test(SECTION_PROMPTS['security-governance-risk'](pFastBlind).user));
+check('governance prompt carries dated regulatory facts', /REGULATORY DATES \(verified/.test(SECTION_PROMPTS['security-governance-risk'](pFastBlind).user));
+
+console.log('\n== Score comparison stated once (2026-12-R1) ==');
+const owners = ['ai-posture-diagnosis', 'competitive-positioning'];
+for (const slug of SECTION_ORDER) {
+  const user = SECTION_PROMPTS[slug](pFastBlind).user;
+  const told = /Reference this comparison once, early/.test(user);
+  const barred = /Do not restate the overall score against the industry average/.test(user);
+  check(`${slug} ${owners.includes(slug) ? 'owns' : 'does not restate'} the comparison`, owners.includes(slug) ? told && !barred : barred && !told);
+}
 
 console.log(failures === 0 ? '\nALL CHECKS PASSED' : `\n${failures} CHECKS FAILED`);
 process.exit(failures === 0 ? 0 : 1);

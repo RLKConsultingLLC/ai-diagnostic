@@ -153,7 +153,7 @@ export default function Home() {
           <div className="grid md:grid-cols-5 gap-0 md:gap-px bg-light/50 border border-light overflow-hidden">
             {[
               { title: "Adoption Behavior", desc: "How employees actually use AI vs. how leadership thinks they do." },
-              { title: "Authority Structure", desc: "Who controls AI decisions. Where permission bottlenecks exist." },
+              { title: "Authority Structure", desc: "Who controls AI decisions, and what AI agents are allowed to do." },
               { title: "Workflow Integration", desc: "Whether AI is embedded in work or bolted onto it." },
               { title: "Decision Velocity", desc: "How fast your organization moves from insight to action." },
               { title: "Economic Translation", desc: "Whether AI value shows up in financial statements or vanishes." },

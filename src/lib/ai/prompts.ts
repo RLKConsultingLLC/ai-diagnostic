@@ -302,7 +302,7 @@ function serializeMarketBenchmarks(): string {
     const facts = g.facts.map((f) => `- ${f.stat} (${f.source})`).join('\n');
     return `${g.theme}:\n${facts}`;
   });
-  return `MARKET BENCHMARKS (verified July 2026, cite with the attributions shown):
+  return `MARKET BENCHMARKS (verified December 2026, cite with the attributions shown):
 ${groups.join('\n')}`;
 }
 
@@ -327,15 +327,25 @@ function serializeFixFirst(result: DiagnosticResult): string {
 DIRECTIVE: State this figure plainly in the executive summary and make this fix the opening move of the action plan. Attribute it to the diagnostic's economic model.`;
 }
 
-function serializeIndustryComparison(result: DiagnosticResult): string {
+// Sections that own the score-versus-industry comparison. Every other section
+// receives the numbers for context and is told to open on its own finding, so
+// the report states the comparison once instead of at the top of each section.
+const COMPARISON_OWNER_SECTIONS = new Set(['ai-posture-diagnosis', 'competitive-positioning']);
+
+function serializeIndustryComparison(result: DiagnosticResult, sectionSlug?: string): string {
   const bench = INDUSTRY_BENCHMARKS[result.companyProfile.industry];
   if (!bench) return '';
-  return `INDUSTRY COMPARISON (modeled from published industry research):
-- ${bench.label} modeled average: ${bench.avgScore}/100. Top quartile: ${bench.topQuartile}/100. This organization: ${result.overallScore}/100.
+  const data = `INDUSTRY COMPARISON (modeled from published industry research):
+- ${bench.label} modeled average: ${bench.avgScore}/100. Top quartile: ${bench.topQuartile}/100. This organization: ${result.overallScore}/100.`;
+  if (!sectionSlug || COMPARISON_OWNER_SECTIONS.has(sectionSlug)) {
+    return `${data}
 DIRECTIVE: Reference this comparison once, early, and describe it as modeled from published research, never as proprietary survey data.`;
+  }
+  return `${data}
+DIRECTIVE: The reader has already seen this comparison earlier in the report. Do not restate the overall score against the industry average or the top quartile in this section, and do not open on the overall score. Open on the one finding only this section can deliver.`;
 }
 
-function buildDiagnosticDataBlock(result: DiagnosticResult, research?: CompanyResearchProfile): string {
+function buildDiagnosticDataBlock(result: DiagnosticResult, research?: CompanyResearchProfile, sectionSlug?: string): string {
   let block = `
 ${serializeTrackContext(result)}
 
@@ -345,7 +355,7 @@ OVERALL SCORE: ${result.overallScore}/100
 
 ${serializeArchetype(result)}
 
-${serializeIndustryComparison(result)}
+${serializeIndustryComparison(result, sectionSlug)}
 
 ${serializeFixFirst(result)}
 
@@ -542,7 +552,7 @@ CRITICAL. PEER GAP ANALYSIS: You MUST include a paragraph that explicitly identi
 CRITICAL. CLOSING CTA: End the executive summary with a closing paragraph that says: this diagnostic identifies the gaps, but closing them requires a tailored 90-day operationalization plan. RLK Consulting builds these plans with clients. translating diagnostic findings into specific governance structures, vendor decisions, and organizational changes. Contact RLK to schedule a strategy session.${research ? '\n\nCRITICAL: You have access to company intelligence below. Reference at least one specific finding. a recent news item, leadership signal, or competitor move. to demonstrate that this report is built on real-world intelligence, not just survey data.' : ''}
 
 DIAGNOSTIC DATA:
-${buildDiagnosticDataBlock(result, research)}
+${buildDiagnosticDataBlock(result, research, 'executive-summary')}
 
 OUTPUT FORMAT:
 - Markdown with a single H2 header: ## ${sectionHeading('executive-summary', trackOf(result))} at ${result.companyProfile.companyName}
@@ -570,7 +580,7 @@ This section must analyze each of the five dimensions and explain what the score
 Pay special attention to dimension-level stage divergence. Where one dimension is significantly ahead or behind the others, call that out explicitly. it reveals structural imbalance.${research ? '\n\nYou have company intelligence from public sources. Where leadership has made public statements about AI, reference them. Where the company has announced AI initiatives, assess whether the diagnostic data supports or contradicts their public narrative.' : ''}
 
 DIAGNOSTIC DATA:
-${buildDiagnosticDataBlock(result, research)}
+${buildDiagnosticDataBlock(result, research, 'ai-posture-diagnosis')}
 
 OUTPUT FORMAT:
 - Markdown starting with H2: ## ${sectionHeading('ai-posture-diagnosis', trackOf(result))}
@@ -611,7 +621,7 @@ Focus areas:
 Do NOT just restate the scores. Explain the organizational dynamics they reveal.
 
 DIAGNOSTIC DATA:
-${buildDiagnosticDataBlock(result, research)}
+${buildDiagnosticDataBlock(result, research, 'structural-constraints')}
 
 OUTPUT FORMAT:
 - Markdown starting with H2: ## ${sectionHeading('structural-constraints', trackOf(result))}
@@ -648,7 +658,7 @@ Frame this section around three financial narratives:
 Use specific dollar amounts, percentages, and timeframes. No vague "significant savings" language.${research?.financialHighlights ? `\n\nPublic financial data is available. Reference their actual R&D spend, technology budget, or recent financial performance where it strengthens the financial narrative.` : ''}
 
 DIAGNOSTIC DATA:
-${buildDiagnosticDataBlock(result, research)}
+${buildDiagnosticDataBlock(result, research, 'financial-impact')}
 
 OUTPUT FORMAT:
 - Markdown starting with H2: ## ${sectionHeading('financial-impact', trackOf(result))}
@@ -697,7 +707,7 @@ Write specific P&L impacts across these categories:
 For EACH category, present both the invest scenario (what they gain) and the stand-still scenario (what they lose). Be specific with dollar amounts derived from their ${formatCurrency(revenue)} revenue base.${research ? '\n\nCompany-specific research data is available. Reference their actual competitive position, margins, and recent financial performance to make the business case more credible.' : ''}
 
 DIAGNOSTIC DATA:
-${buildDiagnosticDataBlock(result, research)}
+${buildDiagnosticDataBlock(result, research, 'pnl-business-case')}
 
 OUTPUT FORMAT:
 - Markdown starting with H2: ## ${sectionHeading('pnl-business-case', trackOf(result))}
@@ -729,7 +739,7 @@ Be direct about competitive risk. If the organization is behind, say so plainly.
 The organization is ${result.companyProfile.publicOrPrivate}. ${result.companyProfile.publicOrPrivate === 'public' ? 'Consider shareholder and analyst expectations around AI investment.' : 'Consider how private-company advantages (longer time horizons, less quarterly pressure) can be leveraged.'}${research?.competitorAIActivity?.length ? '\n\nCRITICAL: You have specific competitor AI activity data from public research. Name these competitors and their moves. Only reference competitors listed in the COMPANY INTELLIGENCE data block.' : '\n\nNOTE: No company-specific competitor data is available. Discuss competitive dynamics at the industry level without naming specific competitors. Label these as general industry patterns, not company-specific intelligence.'}
 
 DIAGNOSTIC DATA:
-${buildDiagnosticDataBlock(result, research)}
+${buildDiagnosticDataBlock(result, research, 'competitive-positioning')}
 
 OUTPUT FORMAT:
 - Markdown starting with H2: ## ${sectionHeading('competitive-positioning', trackOf(result))}
@@ -770,10 +780,20 @@ Address these risk domains:
 3. Data Governance Gaps. Based on the workflow integration and adoption patterns, what data is likely flowing through AI tools without proper governance?
 4. Board Liability. What questions should the board be asking that they probably are not? What governance structures should exist?
 
+REGULATORY DATES (verified December 2026):
+- EU AI Act: obligations for high-risk systems listed in Annex III apply from December 2, 2027, after Regulation (EU) 2026/1744 moved the date from August 2026. Rules for general-purpose AI models have applied since August 2, 2025.
+- Colorado: SB26-189 on automated decision-making technology replaced the 2024 Colorado AI Act. Its duties begin January 1, 2027.
+- Texas: the Responsible Artificial Intelligence Governance Act (HB 149) has been in effect since January 1, 2026.
+- California: businesses covered by the privacy agency's automated decision-making rules must comply beginning January 1, 2027.
+- NIST: a draft successor to the AI Risk Management Framework 1.0 was published December 9, 2026, with comments due February 8, 2027. Version 1.0 remains the reference until the draft is final.
+DIRECTIVE: Name only the regulations that apply to this company's footprint and industry. Take every date from this list or from the research intelligence. If a regulation is not listed in either place, name it without a date.
+
+AI agents: where the answers or the research show AI agents in use or planned (software that takes actions without a person approving each step), say inside the most relevant risk domain what each agent may touch, what gets logged, and who is named as its owner. If nothing indicates agents, spend one sentence on it at most.
+
 Be specific to their industry and regulatory context. Generic "AI ethics" guidance is worthless here.${research?.regulatoryDevelopments?.length ? '\n\nYou have specific regulatory intelligence. Reference actual regulations and their implications for this company.' : ''}
 
 DIAGNOSTIC DATA:
-${buildDiagnosticDataBlock(result, research)}
+${buildDiagnosticDataBlock(result, research, 'security-governance-risk')}
 
 OUTPUT FORMAT:
 - Markdown starting with H2: ## ${sectionHeading('security-governance-risk', trackOf(result))}
@@ -847,7 +867,7 @@ Analysis framework:
 4. Negotiation Intelligence: Provide 2-3 specific procurement tactics for the vendor relationships that matter most to this company.
 
 DIAGNOSTIC DATA:
-${buildDiagnosticDataBlock(result, research)}
+${buildDiagnosticDataBlock(result, research, 'vendor-landscape')}
 
 OUTPUT FORMAT:
 - Markdown starting with H2: ## ${sectionHeading('vendor-landscape', trackOf(result))}
@@ -966,7 +986,7 @@ Produce 4-6 prioritized actions. Each action MUST include:
 Prioritize based on: (1) highest financial impact given their ${formatCurrency(result.companyProfile.revenue)} revenue, (2) lowest implementation friction for a ${empCount}-person organization, (3) addresses the specific lowest-scoring questions above. Front-load quick wins in Days 1-30.
 
 DIAGNOSTIC DATA:
-${buildDiagnosticDataBlock(result, research)}
+${buildDiagnosticDataBlock(result, research, 'ninety-day-action-plan')}
 
 OUTPUT FORMAT:
 - Markdown starting with H2: ## ${sectionHeading('90-day-action-plan', trackOf(result))}

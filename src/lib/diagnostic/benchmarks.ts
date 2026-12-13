@@ -5,14 +5,18 @@
 // woven into the report. Every entry carries its source so the diagnostic
 // teaches something credible at every step.
 //
-// Sources verified July 2026:
-//   - MIT NANDA, "The GenAI Divide: State of AI in Business," 2025
+// Sources verified December 2026. A fact keeps its 2025 edition where the
+// publisher has no newer equivalent or the 2026 figure could not be read on
+// the publisher's own page (McKinsey 2026, S&P 2026, Gartner failure rates).
+//   - BCG, "AI at Work," June 2026 (11,749 respondents)
+//   - BCG Applied AI Index, September 2026 (1,330 executives)
+//   - Gartner CIO survey releases, October 19, 2026 (about 2,000 CIOs)
+//   - ServiceNow Enterprise AI Maturity Index, 2026
 //   - McKinsey & Company, "The State of AI," 2025
-//   - BCG, "AI at Work: Momentum Builds, but Gaps Remain," 2025
-//   - Cisco AI Readiness Index, 2025
+//   - MIT NANDA, "The GenAI Divide: State of AI in Business," 2025
+//   - Cisco AI Readiness Index, 2025 (still the latest edition)
 //   - IDC / Lenovo enterprise AI research, 2025
 //   - Gartner generative AI predictions, 2025
-//   - ServiceNow Enterprise AI Maturity Index, 2025
 //   - S&P Global Market Intelligence, 2025
 //   - RAND Corporation, "Why AI Projects Fail," 2025
 // =============================================================================
@@ -32,12 +36,12 @@ export interface BenchmarkFact {
 export const QUESTION_BENCHMARKS: Record<string, BenchmarkFact> = {
   // ---- Performance track (survivors of the original bank) ----
   'AB-01': {
-    stat: 'Regular AI use among frontline employees has stalled at 51%, while more than three quarters of leaders use it weekly. The gap is organizational, not technical.',
-    source: 'BCG, AI at Work, 2025',
+    stat: '74% of frontline employees now use AI regularly, up 23 points in a year. Only 33% say leadership communicates clearly about it.',
+    source: 'BCG, AI at Work, 2026',
   },
   'AB-02': {
-    stat: 'Only 25% of frontline employees say their leaders give them enough guidance on AI.',
-    source: 'BCG, AI at Work, 2025',
+    stat: '66% of employees still get limited or no guidance on what to do with the time AI saves them.',
+    source: 'BCG, AI at Work, 2026',
   },
   'AB-05': {
     stat: '88% of organizations now use AI in at least one function. Fewer than half can point to any profit impact from it.',
@@ -64,8 +68,8 @@ export const QUESTION_BENCHMARKS: Record<string, BenchmarkFact> = {
     source: 'Cisco AI Readiness Index, 2025',
   },
   'AS-10': {
-    stat: '93% of the most AI-ready companies keep their data centralized and governed. Among everyone else, 35% do.',
-    source: 'Cisco AI Readiness Index, 2025',
+    stat: '71% of organizations expect to deploy AI agents within 12 months. Only 21% have governance for those agents in place.',
+    source: 'Gartner CIO survey, 2026',
   },
   'WI-01': {
     stat: 'Gartner attributes 85% of AI project failures to data and integration problems, not to the models.',
@@ -116,14 +120,14 @@ export const QUESTION_BENCHMARKS: Record<string, BenchmarkFact> = {
     source: 'McKinsey, The State of AI, 2025',
   },
   'ET-12': {
-    stat: 'The average enterprise scored 35 out of 100 on AI maturity in 2025, and the score fell nine points year over year. Standing still is moving backward.',
-    source: 'ServiceNow Enterprise AI Maturity Index, 2025',
+    stat: 'The average enterprise scored 51 out of 100 on AI maturity in 2026, up from 35 a year earlier. The market average is a moving target.',
+    source: 'ServiceNow Enterprise AI Maturity Index, 2026',
   },
 
   // ---- Readiness track ----
   'R-AB-01': {
-    stat: 'Regular AI use among frontline employees has stalled at 51% across companies. How your last rollout went is the best predictor of how your first AI rollout will go.',
-    source: 'BCG, AI at Work, 2025',
+    stat: '74% of frontline employees now use AI regularly, up from 51% a year earlier. How your last rollout went is the best predictor of how your first AI rollout will go.',
+    source: 'BCG, AI at Work, 2026',
   },
   'R-AB-02': {
     stat: 'Leaders and managers use AI at three times the rate they give guidance for it. Quiet experimentation is already happening in most companies.',
@@ -190,8 +194,8 @@ export const QUESTION_BENCHMARKS: Record<string, BenchmarkFact> = {
     source: 'Cisco AI Readiness Index, 2025',
   },
   'R-DV-04': {
-    stat: 'Average enterprise AI maturity scored 35 of 100 in 2025 and fell nine points in a year. The market moves faster than most organizations adapt.',
-    source: 'ServiceNow Enterprise AI Maturity Index, 2025',
+    stat: 'Average enterprise AI maturity reached 51 of 100 in 2026, up from 35 a year earlier. The market moves faster than most organizations adapt.',
+    source: 'ServiceNow Enterprise AI Maturity Index, 2026',
   },
   'R-ET-01': {
     stat: 'Fewer than 20% of companies track KPIs for their AI work. The ones that know their numbers first capture the value first.',
@@ -222,7 +226,9 @@ export const REPORT_BENCHMARKS: { theme: string; facts: BenchmarkFact[] }[] = [
       { stat: '88% of organizations use AI in at least one function, but only about 39% report any enterprise-level profit impact, and only 6% attribute more than 5% of EBIT to it.', source: 'McKinsey, The State of AI, 2025' },
       { stat: '95% of enterprise generative AI pilots produce no measurable P&L return.', source: 'MIT NANDA, 2025' },
       { stat: 'Only 13% of companies qualify as fully AI-ready Pacesetters. They are 4x more likely to reach production and 50% more likely to see measurable value.', source: 'Cisco AI Readiness Index, 2025' },
-      { stat: 'Average enterprise AI maturity fell nine points year over year to 35 of 100.', source: 'ServiceNow Enterprise AI Maturity Index, 2025' },
+      { stat: 'Average enterprise AI maturity reached 51 of 100 in 2026, up from 35 a year earlier.', source: 'ServiceNow Enterprise AI Maturity Index, 2026' },
+      { stat: 'Only 13% of CIOs say their enterprise has realized significant or transformational value from AI so far.', source: 'Gartner CIO survey, 2026' },
+      { stat: '7.5% of companies qualify as future-built on AI, and a further 41% are scaling it and outperforming.', source: 'BCG Applied AI Index, 2026' },
     ],
   },
   {
@@ -232,6 +238,13 @@ export const REPORT_BENCHMARKS: { theme: string; facts: BenchmarkFact[] }[] = [
       { stat: '85% of AI project failures trace to data quality and integration, not model capability.', source: 'Gartner, 2025' },
       { stat: '42% of companies abandoned most of their AI initiatives in 2025, up from 17% a year earlier.', source: 'S&P Global Market Intelligence, 2025' },
       { stat: 'Workflow redesign is the single biggest driver of AI profit impact; only 21% of companies have redesigned even one workflow.', source: 'McKinsey, The State of AI, 2025' },
+    ],
+  },
+  {
+    theme: 'AI agents',
+    facts: [
+      { stat: '71% of organizations expect to deploy AI agents within the next 12 months. Only 21% have governance for those agents in place.', source: 'Gartner CIO survey, 2026' },
+      { stat: '30% of employees say AI agents are already part of their workflows, up from 13% a year earlier.', source: 'BCG, AI at Work, 2026' },
     ],
   },
 ];

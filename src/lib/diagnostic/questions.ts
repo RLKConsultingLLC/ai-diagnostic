@@ -355,12 +355,12 @@ const authorityStructure: DiagnosticQuestion[] = [
   {
     id: 'AS-10',
     dimension: 'authority_structure',
-    text: 'How is AI-related data governance handled across your organization?',
+    text: 'How is AI-related data governance handled across your organization, including what AI agents are allowed to read and do?',
     options: [
-      { text: 'No data governance specific to AI exists; teams use whatever data they can access', score: 0 },
+      { text: 'No data governance specific to AI exists; teams and their AI agents use whatever data they can access', score: 0 },
       { text: 'Basic data access policies exist but are not enforced or AI-specific', score: 1 },
       { text: 'Data classification exists but AI teams frequently need exceptions or workarounds', score: 2 },
-      { text: 'Clear data governance framework with defined access levels, quality standards, and AI-specific policies', score: 4 },
+      { text: 'Clear data governance framework with defined access levels, quality standards, and AI-specific policies that also cover agents', score: 4 },
       { text: 'Automated data governance with lineage tracking, quality monitoring, and self-service data access within guardrails', score: 5 },
     ],
     weight: 1.1,
@@ -482,7 +482,7 @@ const workflowIntegration: DiagnosticQuestion[] = [
   {
     id: 'WI-05',
     dimension: 'workflow_integration',
-    text: 'What percentage of your AI projects have been successfully integrated into production workflows (not just piloted)?',
+    text: 'What percentage of your AI projects, AI agents included, have been successfully integrated into production workflows (not just piloted)?',
     options: [
       { text: 'Less than 10%. Most remain experiments or proofs of concept.', score: 0 },
       { text: '10-25%. A few have made it to production.', score: 1 },
